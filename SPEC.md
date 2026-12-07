@@ -381,9 +381,11 @@ nothing and exits 0, so it is harmless in sessions Observatory did not start.
   from the user's.
 - `hook stop`: set `state: idle`.
 - `hook notification`: if `notification_type` is `permission_prompt` or
-  `elicitation_dialog`, set `state: waiting`. Ignore other types, including
-  `idle_prompt`: an agent sitting at its input box is `idle`, and marking it
-  `waiting` would block its relay.
+  `elicitation_dialog`, set `state: waiting`. If it is `idle_prompt` and `state`
+  is `busy`, set `state: idle`: this covers an answer of "No" to a permission
+  prompt, after which no `Stop` follows. Never set `waiting` from `idle_prompt`:
+  an agent sitting at its input box is `idle`, and marking it `waiting` would
+  block its relay. Ignore other types.
 - `hook post-tool`: if `state` is `waiting`, set it to `busy` (the user answered
   the prompt and the tool ran). Then update the counts since the last clear:
   - a `Read` call adds 1 to `reads[<file_path>]`, with the path relative to the
@@ -401,7 +403,8 @@ To confirm in M1:
 
 1. Whether a `Notification` fires after the user answers "No" to a permission
    prompt (no `Stop` fires then, see `docs/platform-notes.md` item 6). If none
-   does, the agent stays `waiting` until the user's next prompt.
+   does, the agent stays `waiting` until the user's next prompt. Record which
+   state the agent is in when the `idle_prompt` after a "No" arrives.
 2. That `total_input_tokens` is the current context size (it equals the sum of the
    `current_usage` input fields) and not a running total over all turns. If it is
    a running total, compute `ctx_tokens` from `current_usage` instead.

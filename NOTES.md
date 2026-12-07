@@ -29,11 +29,21 @@ Detail and sample payloads: `docs/platform-notes.md`. Items 1, 2, 7, 8 as in SPE
 - 6: no `Stop` while a permission prompt waits, and none after a denial
   (denial counts as an interrupt).
 
-## Open questions for M1/M4 (decide before M1)
-- Stale `busy` after a denial or interrupt: proposed fix is a stuck timeout on the
-  dashboard plus a `Notification` (`permission_prompt`) hook.
-- Relay prompts: short, single-line, with a nonce like `[obs-relay 3f9a]`, matched
-  by substring, not by a whole-text SHA-1 (changes SPEC section 7).
+## Settled in SPEC.md (commit "Update spec with M0 findings and adaptive relay")
+- Stale `busy` after a denial or interrupt: `Notification` hook sets `waiting` on
+  `permission_prompt`/`elicitation_dialog`; `idle_prompt` turns `busy` into `idle`;
+  the dashboard shows `stuck?` after 10 min busy with no hook call (SPEC 7, 9).
+- Relay prompts: one line, under 300 chars, start with `[obs-relay <id>]`; the probe
+  stores the id as `last_prompt_tag` by substring match. No SHA-1 (SPEC 7, 8).
+- Relay uses token limits (min growth 60k, soft 100k, hard 160k), not one threshold.
+
+## M1 checks (SPEC 7, "To confirm in M1")
+- Does a `Notification` fire after "No" to a permission prompt, and what state is
+  the agent in when `idle_prompt` arrives?
+- New: is `total_input_tokens` the current context size, not a running total over
+  turns? If a running total, use the `current_usage` input fields.
+- New: does a failed `Bash` reach `PostToolUse`, or only `PostToolUseFailure`?
+  If only the latter, register `hook post-tool` for it too.
 
 ## Next step
-Settle the two open questions with the user, then build M1 (SPEC.md section 12).
+Build M1 (SPEC.md section 12).
