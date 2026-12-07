@@ -8,8 +8,8 @@ each in its own git worktree" setup with two things:
    tasks, each with a branch and the files it owns. You edit and approve the plan,
    and Observatory launches one agent per task.
 2. **Context relay.** Observatory watches how full each agent's context window is.
-   When an idle agent passes a threshold, it has the agent write a handoff note,
-   clears the session, and restarts it from the note. Every agent keeps working in
+   When an idle agent's context passes its limits, it has the agent write a handoff
+   note, clears the session, and restarts it from the note. Every agent keeps working in
    the early part of its context window, where agents perform best.
 
 A third, smaller feature, **merge check**, merges all task branches in a scratch
@@ -29,13 +29,13 @@ tmux session "obs-<repo>"
 │ agent: api                   │ agent: ui                    │
 │ (claude, interactive)        │ (claude, interactive)        │
 │ ...                          │ ...                          │
-│ api · ctx 34% · relay at 50% │ ui · ctx 61% · relaying...   │  <- status lines
+│ api · ctx 84k 9% · 100k/160k │ ui · ctx 131k 14% · relaying │  <- status lines
 ├──────────────────────────────┴──────────────────────────────┤
 │ obs watch                                                   │
-│ AGENT  BRANCH      STATE   CTX   RELAYS  LAST HANDOFF       │
-│ api    obs/api     busy    34%   0       -                  │
-│ ui     obs/ui      relay   61%   1       14:02 (ok)         │
-│ docs   obs/docs    idle    12%   2       13:51 (ok)         │
+│ AGENT  BRANCH    STATE    CTX        RELAYS  LAST HANDOFF   │
+│ api    obs/api   busy     84k  9%    0       -              │
+│ ui     obs/ui    relay    131k 14%   1       14:02 (ok)     │
+│ docs   obs/docs  waiting  52k  6%    2       13:51 (ok)     │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -124,6 +124,7 @@ CLAUDE.md
 NOTES.md
 src/observatory/
   cli.py          # Typer app: plan, launch, watch, merge-check, stop, clean, doctor
+  doctor.py       # obs doctor: tool versions, platform checks, --live claude -p check
   paths.py        # main repo root, .obs dir, worktree paths
   plan.py         # repo summary, splitter prompt, plan validation, plan.yaml
   launch.py       # worktrees, per-agent files, tmux layout
@@ -145,6 +146,7 @@ demo/             # small demo repo used for screenshots, see Milestone 6
 <repo>/                         # main worktree
   .obs/                         # excluded from git via .git/info/exclude
     plan.yaml
+    limits.json                 # relay limits, written by obs watch at start
     agents/<name>.json          # live state per agent, written by obs-probe
     events.jsonl                # relay and launch events
 <repo>-obs-<name>/              # one worktree per agent, sibling of the repo
@@ -197,27 +199,45 @@ Written atomically (write to a temp file, then rename):
   "session_id": "3f2a9c1e",
   "state": "idle",
   "state_at": "2026-12-08T14:02:11Z",
-  "ctx_pct": 34,
+  "hook_at": "2026-12-08T14:02:11Z",
+  "ctx_pct": 9,
+  "ctx_tokens": 84210,
+  "ctx_size": 1000000,
   "ctx_at": "2026-12-08T14:02:10Z",
+  "tokens_base": 39406,
   "cleared_at": null,
-  "last_prompt_hash": "9b1c...",
+  "last_prompt_tag": "3f9a",
   "last_prompt_at": "2026-12-08T14:01:50Z",
-  "relay": {"phase": "none", "since": null, "count": 1, "last": "2026-12-08T13:40:00Z", "last_ok": true}
+  "reads": {"src/api/routes.py": 2, "src/core/report.py": 1},
+  "fails": {"uv run pytest -q tests/api": 1},
+  "relay": {"phase": "none", "id": null, "since": null, "count": 1, "last": "2026-12-08T13:40:00Z", "last_ok": true}
 }
 ```
 
-`state` is `busy` (after `UserPromptSubmit`) or `idle` (after `Stop`).
+`state` is `busy` (after `UserPromptSubmit`), `idle` (after `Stop`) or `waiting`
+(after a `Notification` that Claude Code is waiting on a permission prompt or for
+input). `hook_at` is the time of the last hook call of any kind; status line
+updates do not change it. `ctx_tokens` and `ctx_size` are the status line's
+`context_window.total_input_tokens` and `context_window.context_window_size`.
+`tokens_base` is the first known `ctx_tokens` after startup or the last `/clear`.
+`last_prompt_tag` is the id from the last prompt's `[obs-relay <id>]` tag, or
+`null` when it had none. `reads` and `fails` are the `PostToolUse` counts since the
+last `/clear`.
 
 ### events.jsonl
 
 One JSON object per line, appended with a single `write()` call:
 
 ```json
-{"ts": "...", "agent": "api", "event": "relay_start", "ctx_pct": 52}
+{"ts": "...", "agent": "api", "event": "relay_start", "id": "3f9a", "reason": "soft+commit", "tokens_before": 104322, "ctx_pct": 10}
 {"ts": "...", "agent": "api", "event": "handoff_ok", "status_bytes": 1830}
 {"ts": "...", "agent": "api", "event": "cleared"}
-{"ts": "...", "agent": "api", "event": "resumed", "ctx_pct": 4}
+{"ts": "...", "agent": "api", "event": "resumed"}
+{"ts": "...", "agent": "api", "event": "relay_done", "id": "3f9a", "tokens_before": 104322, "tokens_after": 41870}
 ```
+
+`relay_done` is written at the first known `ctx_tokens` after the resume, since
+the token count is unknown until the fresh session's first response.
 
 ## 4. Commands
 
@@ -225,13 +245,17 @@ One JSON object per line, appended with a single `write()` call:
 |---|---|
 | `obs doctor` | Checks git, tmux, claude and their versions, and runs the Milestone 0 probes |
 | `obs plan "<goal>" [--agents N] [--base BRANCH] [--test CMD]` | Proposes a plan and writes `.obs/plan.yaml` |
-| `obs launch [--threshold 50]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
-| `obs watch [--threshold 50] [--no-relay]` | Dashboard and relay loop. Runs in the bottom pane |
+| `obs launch [LIMITS] [--keep-mcp]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
+| `obs watch [LIMITS] [--no-relay]` | Dashboard and relay loop. Runs in the bottom pane |
 | `obs relay <agent>` | Forces a relay for one agent now |
 | `obs merge-check [--keep]` | Merges all task branches in a scratch worktree and runs the tests |
 | `obs stop` | Kills the tmux session. Worktrees and branches stay |
 | `obs clean [--force]` | Removes the worktrees. Refuses if any has uncommitted changes, unless `--force`. Branches stay |
 | `obs-probe statusline` / `obs-probe hook <event>` | Entry points called by Claude Code, not by people |
+
+`LIMITS` are the relay policy's numbers from section 8, with these defaults:
+`--min-growth 60k --soft 100k --hard 160k --repeat-reads 3 --repeat-fails 3`.
+Token values accept a `k` suffix. `obs launch` passes its limits on to `obs watch`.
 
 ## 5. Splitter
 
@@ -282,8 +306,8 @@ For each task, in plan order:
 2. Write `.work/BRIEF.md` from the task: goal, owned files, read-only files, done
    when, dependencies, warnings, and an "Other agents" section listing every other
    task's name and owned files.
-3. Write `.work/STATUS.md` from the template, with "Current step: start" and
-   "Next step: read the brief and plan the first step".
+3. Write `.work/STATUS.md` from the template, with "Current step: start",
+   "Next step: read the brief and plan the first step" and "Last step: no".
 4. Write `.work/obs.json` with the agent name and the absolute path of `.obs/`.
 5. Write `CLAUDE.local.md`:
 
@@ -298,6 +322,7 @@ For each task, in plan order:
      carry on.
    - Commit your work on this branch at the end of each step.
    - Keep STATUS.md current when asked to hand off.
+   - When you start the last step of your task, set "Last step: yes" in STATUS.md.
    ```
 
 6. Write `.claude/settings.local.json`, merging with any existing file:
@@ -308,7 +333,9 @@ For each task, in plan order:
      "hooks": {
        "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "obs-probe hook prompt"}]}],
        "Stop": [{"hooks": [{"type": "command", "command": "obs-probe hook stop"}]}],
-       "SessionStart": [{"hooks": [{"type": "command", "command": "obs-probe hook session-start"}]}]
+       "SessionStart": [{"hooks": [{"type": "command", "command": "obs-probe hook session-start"}]}],
+       "Notification": [{"hooks": [{"type": "command", "command": "obs-probe hook notification"}]}],
+       "PostToolUse": [{"hooks": [{"type": "command", "command": "obs-probe hook post-tool"}]}]
      }
    }
    ```
@@ -316,12 +343,19 @@ For each task, in plan order:
 Then open tmux:
 
 - `tmux new-session -d -s obs-<repo>` with one pane per agent and a bottom pane.
-- In each agent pane: `cd <worktree> && OBS_AGENT=<name> OBS_HOME=<.obs path> claude "Read your brief and STATUS.md, then plan and start the first step."`
-- In the bottom pane: `obs watch --threshold <t>`.
+- In each agent pane: `cd <worktree> && OBS_AGENT=<name> OBS_HOME=<.obs path> claude --strict-mcp-config "Read your brief and STATUS.md, then plan and start the first step."`
+  `--strict-mcp-config` with no `--mcp-config` starts the agent without the user's
+  MCP servers. `obs launch --keep-mcp` leaves the flag out.
+- In the bottom pane: `obs watch <limits>`, with the limits `obs launch` was given.
 - Tile the agent panes, keep the watch pane about 10 lines tall, and attach.
 
 Record each pane's tmux pane id (`%n`) in `.obs/panes.json` so the relay can type
 into the right pane.
+
+To confirm in M3:
+
+1. `claude --strict-mcp-config` starts a session with no MCP servers, and the status
+   line and all five hooks still work in it.
 
 ## 7. obs-probe
 
@@ -332,18 +366,48 @@ It finds its agent from `OBS_AGENT` and `OBS_HOME`, falling back to walking up f
 the working directory to find `.work/obs.json`. If neither is found, it prints
 nothing and exits 0, so it is harmless in sessions Observatory did not start.
 
-- `statusline`: read stdin, update `ctx_pct`, `ctx_at` and `session_id` in the
-  agent's state file, and print one line:
-  `<name> · ctx <pct>% · relay at <threshold>%`, or `relaying...` while a relay is
-  in progress. Treat a `null` `used_percentage` as unknown, not zero.
-- `hook prompt`: set `state: busy`, and store a SHA-1 of the prompt text as
-  `last_prompt_hash` with its time, so the relay can tell its own prompts from
-  the user's.
+- `statusline`: read stdin, update `ctx_pct` (`used_percentage`), `ctx_tokens`
+  (`total_input_tokens`), `ctx_size` (`context_window_size`), `ctx_at` and
+  `session_id` in the agent's state file. If `tokens_base` is unknown and
+  `ctx_tokens` is known, set `tokens_base` to it. Print one line:
+  `<name> · ctx <tokens>k <pct>% · <soft>k/<hard>k`, or `relaying` while a relay
+  is in progress. Limits come from `.obs/limits.json`; leave that part out if the
+  file is missing. Treat a `null` `used_percentage` as unknown, not zero, and a
+  `total_input_tokens` of 0 with a `null` percentage as unknown too.
+- `hook prompt`: set `state: busy`. If the prompt contains `[obs-relay <id>]`
+  anywhere (a substring match, since long prompts arrive wrapped in
+  `<pasted_content>`), store the id as `last_prompt_tag`, otherwise store `null`.
+  Store the time as `last_prompt_at`. The relay uses this to tell its own prompts
+  from the user's.
 - `hook stop`: set `state: idle`.
-- `hook session-start`: if `source` is `clear`, set `cleared_at` and reset
-  `ctx_pct` to unknown.
+- `hook notification`: if `notification_type` is `permission_prompt` or
+  `elicitation_dialog`, set `state: waiting`. Ignore other types, including
+  `idle_prompt`: an agent sitting at its input box is `idle`, and marking it
+  `waiting` would block its relay.
+- `hook post-tool`: if `state` is `waiting`, set it to `busy` (the user answered
+  the prompt and the tool ran). Then update the counts since the last clear:
+  - a `Read` call adds 1 to `reads[<file_path>]`, with the path relative to the
+    worktree;
+  - a `Bash` call that failed adds 1 to `fails[<command>]`, keyed by the command
+    text, trimmed and cut to 200 characters.
+- `hook session-start`: if `source` is `clear`, set `cleared_at`, reset
+  `ctx_pct`, `ctx_tokens` and `tokens_base` to unknown, and empty `reads` and
+  `fails`.
 
-Every handler exits 0, even on error, and logs errors to `.obs/probe-errors.log`.
+Every hook handler sets `hook_at`. Every handler exits 0, even on error, and logs
+errors to `.obs/probe-errors.log`.
+
+To confirm in M1:
+
+1. Whether a `Notification` fires after the user answers "No" to a permission
+   prompt (no `Stop` fires then, see `docs/platform-notes.md` item 6). If none
+   does, the agent stays `waiting` until the user's next prompt.
+2. That `total_input_tokens` is the current context size (it equals the sum of the
+   `current_usage` input fields) and not a running total over all turns. If it is
+   a running total, compute `ctx_tokens` from `current_usage` instead.
+3. Where a failed `Bash` command shows up: in `PostToolUse` with the failure in
+   `tool_response`, or only in a separate `PostToolUseFailure` event. In the
+   second case, register `hook post-tool` for that event too.
 
 ## 8. Context relay
 
@@ -352,35 +416,65 @@ machine per agent.
 
 | Phase | Enter when | Action | Leave when |
 |---|---|---|---|
-| `none` | default | none | `ctx_pct >= threshold`, state `idle` for at least 3 s, and the last relay was more than 2 minutes ago → `handoff` |
-| `handoff` | above | Type the handoff prompt into the pane. Record STATUS.md's modification time | the agent goes `busy` then `idle` again, and STATUS.md has changed → `clear`. Timeout of 5 minutes, or STATUS.md unchanged → `failed` |
+| `none` | default | none | state `idle` for at least 3 s, the last relay was more than 2 minutes ago, and the relay policy below says relay → `handoff` |
+| `handoff` | above | Pick a new 4-hex-digit relay id, store it in `relay.id`, log `relay_start`. Type the handoff prompt into the pane. Record STATUS.md's modification time | the agent goes `busy` then `idle` again, and STATUS.md has changed → `clear`. Timeout of 5 minutes, or STATUS.md unchanged → `failed` |
 | `clear` | handoff ok | Type `/clear` | `cleared_at` is newer than the phase start → `resume`. Timeout of 30 s → `failed` |
-| `resume` | cleared | Type the resume prompt | the agent goes `busy` → `none`, increment `count`, record `last_ok: true` |
+| `resume` | cleared | Type the resume prompt | the agent goes `busy` → `none`, increment `count`, record `last_ok: true`. Log `relay_done` once `ctx_tokens` is known |
 | `failed` | any timeout | Show `needs you` in the dashboard and log the reason. Never clear an agent whose handoff failed | the user runs `obs relay <agent>` or resets it from the dashboard |
 
 Typing into a pane: `tmux send-keys -t <pane> -l "<text>"`, wait the delay recorded
-in Milestone 0, then `tmux send-keys -t <pane> Enter`. All prompts are single lines.
+in Milestone 0, then `tmux send-keys -t <pane> Enter`.
+
+### Relay policy
+
+The relay decides whether to start from the agent's tokens rather than one
+threshold. `T` is `ctx_tokens` and `B` is `tokens_base`, the tokens at the last
+restart. Every number is a flag on `obs launch` and `obs watch` (section 4); the
+defaults are shown. Rules apply in this order:
+
+1. **Never act on a `busy` or `waiting` agent**, and never when `T` is unknown.
+2. **Last step.** Do not relay if STATUS.md says "Last step: yes".
+3. **Minimum work** (`--min-growth 60k`). Do not relay unless `T - B` is at least
+   60k.
+4. **Hard limit** (`--hard 160k`). If `T` is at least 160k, relay at the next
+   idle, whatever else is true.
+5. **Soft limit** (`--soft 100k`). If `T` is at least 100k, relay only when the
+   agent has made a commit since the last check, or, as an early trigger, has read
+   the same file at least 3 times (`--repeat-reads 3`, the largest value in
+   `reads`) or had the same command fail at least 3 times (`--repeat-fails 3`, the
+   largest value in `fails`) since the last restart. A check happens each time the
+   agent goes from `busy` to `idle`: the relay keeps the branch head
+   (`git rev-parse <branch>`) it saw at the previous check, and a commit since the
+   last check means the head has moved.
+6. Otherwise, do not relay.
+
+`relay_start` records which rule fired as `reason` (`hard`, `soft+commit`,
+`soft+reads` or `soft+fails`). `obs relay <agent>` skips rules 2 to 6 but still
+waits until the agent is `idle`.
+
+### Relay prompts
+
+Every relay prompt starts with `[obs-relay <id>]`, using the relay's id, is one
+line, and stays under 300 characters.
 
 Handoff prompt:
 
-> Context is getting full, so you will be restarted fresh. Before that: finish or
-> stop the current step cleanly, commit your work, then rewrite .work/STATUS.md for
-> your next session in under 30 lines with what is done, what is half-done, decisions
-> made, and the single next step. Replace old content, do not append. Reply "handoff
-> done" when finished.
+> [obs-relay <id>] Context is filling up, so you will be restarted fresh. Finish or
+> pause the current step and commit, then rewrite .work/STATUS.md in under 30
+> lines: done, half-done, decisions, the single next step. Replace, do not append.
+> Reply "handoff done".
 
 Resume prompt:
 
-> You were just restarted with a fresh context. Your brief and status are loaded
-> above. Continue with the next step in STATUS.md.
+> [obs-relay <id>] You were restarted with a fresh context. Your brief and
+> STATUS.md are loaded above. Continue with the next step in STATUS.md.
 
 Safety rules:
 
-- Act only on agents whose state is `idle`. A session waiting on a permission
-  prompt is never `idle`, so the relay never types into it.
-- If the user typed in a pane since the relay began, detected by a
-  `last_prompt_hash` that matches none of the prompts the relay sent, abort the
-  relay and return to `none`.
+- Act only on agents whose state is `idle`, never on `busy` or `waiting`.
+- A prompt without the relay's tag means the user typed. If `last_prompt_at` is
+  newer than the relay's start and `last_prompt_tag` is not the relay's id, abort
+  the relay, log it, and return to `none`.
 - `--no-relay` turns the relay off and leaves the dashboard.
 
 ## 9. Dashboard
@@ -390,8 +484,8 @@ Safety rules:
 | Column | Source |
 |---|---|
 | Agent, branch | plan.yaml |
-| State | `busy`, `idle`, `relaying`, `needs you` |
-| Ctx | `ctx_pct`, colored green under 40, yellow under the threshold, red above |
+| State | `busy`, `idle`, `waiting`, `stuck?`, `relaying`, `needs you`. `stuck?` replaces `busy` when the agent has been `busy` with no hook call (`hook_at`) for 10 minutes |
+| Ctx | `ctx_tokens` and `ctx_pct`, as `84k 9%`. Green under the soft limit, yellow under the hard limit, red at or above it |
 | Relays | `relay.count` |
 | Last handoff | time and ok or failed |
 | Commits | `git rev-list --count <base>..<branch>` every 10 s |
@@ -440,9 +534,12 @@ Done when: every item has an answer or a stated fallback.
 `obs-probe`, `state.py`, atomic state writes, the event log.
 
 Done when: in one hand-started session with the settings file installed, the pane
-shows the status line, the state file tracks `busy` and `idle` correctly, `ctx_pct`
-rises as the session grows, and `/clear` sets `cleared_at`. Unit tests cover the
-probe with sample payloads from M0, including a `null` percentage.
+shows the status line, the state file tracks `busy`, `idle` and `waiting` correctly,
+`ctx_tokens` and `ctx_pct` rise as the session grows, a tagged prompt sets
+`last_prompt_tag`, and `/clear` sets `cleared_at`. The "To confirm in M1" items in
+section 7 are answered in `docs/platform-notes.md`. Unit tests cover the probe with
+sample payloads from M0, including a `null` percentage. The `PostToolUse` counts
+may be finished in M4.
 
 ### M2. Splitter
 
@@ -464,11 +561,18 @@ from the agent's own work, and `obs clean` removes the worktrees.
 
 `relay.py`, `watch.py`, `obs relay`.
 
-Done when: with the threshold set low (for example 15) on the demo repo, an agent
-goes through handoff, clear and resume on its own, STATUS.md is updated, the agent
-continues the same work afterwards, and the dashboard shows the relay. Unit tests
-drive the state machine with fake state files and a fake tmux, covering every
-transition and timeout, and the user-typed abort.
+For the test run, use small limits so relays happen within minutes:
+`--soft 50k --hard 60k --min-growth 15k`.
+
+Done when: with those limits on the demo repo, an agent goes through handoff,
+clear and resume on its own, STATUS.md is updated, the agent continues the same
+work afterwards, the dashboard shows the relay, and `events.jsonl` has the tokens
+before and after it. Unit tests drive the state machine with fake state files and
+a fake tmux, covering every transition and timeout, each rule of the relay policy,
+and the user-typed abort.
+
+If the `PostToolUse` counts from section 7 are not done by the end of M4, drop the
+early trigger from the soft limit and say so in NOTES.md.
 
 ### M5. Merge check
 
@@ -494,7 +598,7 @@ Done when: the Pages URL loads with screenshots, and `submission.txt` has
 
 - Plan-time conflict warnings from `git log` co-change history.
 - A cost column from `cost.total_cost_usd`.
-- Relay threshold per agent in plan.yaml.
+- Relay limits per agent in plan.yaml.
 
 ## 13. Limitations to state on the site
 
