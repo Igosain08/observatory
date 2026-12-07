@@ -1,0 +1,167 @@
+# Platform notes (Milestone 0)
+
+Checked on 2026-12-07 with Claude Code 2.1.337, tmux 3.8, git 2.56.0, macOS.
+
+Method: a throwaway worktree (`../observatory-obs-m0test`) holding the exact
+`.claude/settings.local.json` from SPEC.md section 6, a `.work/obs.json`, and a
+`CLAUDE.local.md` that imports `.work/STATUS.md`. One tmux pane ran
+`env OBS_AGENT=m0 OBS_HOME=<repo>/.obs OBS_PROBE_DEBUG=1 claude --permission-mode default`.
+Prompts were typed with `tmux send-keys`, and every probe call was logged to
+`.obs/probe-debug.jsonl`.
+
+The docs pages cited in SPEC.md section 2 were re-read the same day. None of the
+facts there were wrong. Additions are noted below.
+
+## Answers
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Worktree `.claude/settings.local.json` honored? | **Yes.** The status line showed `m0 · ctx ?` at startup, and all three hooks fired. `refreshInterval: 5` re-ran the status line every 5 s while idle. |
+| 2 | Launch env vars reach hooks and status line? | **Yes.** Every call saw `OBS_AGENT` and `OBS_HOME` (`found_via: env`). The docs confirm hook processes inherit the parent environment, except `OTEL_*` exporter variables. |
+| 3 | `used_percentage` present and changing? | **Yes.** It is `null` until the first response. After that it is an integer: 10 → 13 after reading SPEC.md. It is a percentage of the auto-compact window, not of `context_window_size` (39,406 tokens showed as 10% with a 1,000,000 window). **An empty session already sits at about 10%** (system prompt plus CLAUDE.md files). |
+| 4 | `send-keys -l` then `send-keys Enter` submits? Delay? | **Yes, with no delay needed.** This held for a short prompt, a 1,723-character prompt, and a prompt with an embedded newline (the newline did not submit early). **Caveat:** long input is treated partly as a paste; see "Prompt text in `UserPromptSubmit`" below. |
+| 5 | `/clear` the same way: clears, `SessionStart` `source: clear`, `CLAUDE.local.md` reloaded? | **Yes to all three.** It fires a new `session_id`. Afterwards `used_percentage` is back to `null` and `cost.total_cost_usd` to 0. The code word in STATUS.md was changed before `/clear`, and the fresh session reported the new word without tools, so the imported file was re-read. `/clear` itself fires **no** `UserPromptSubmit`. |
+| 6 | `Stop` does not fire while waiting on a permission prompt? | **Confirmed.** It waited 17 s at the prompt; only `UserPromptSubmit` had fired. **However, answering "No" counts as an interrupt, and no `Stop` fires then either** (the docs: Stop "does not run if the stoppage occurred due to a user interrupt"). An Esc interrupt was not tested, but the docs say the same. |
+| 7 | `claude -p` flags and JSON shape | `claude -p "<prompt>" --output-format json --allowedTools "Read,Glob,Grep"` listed and read files with no prompts and `permission_denials: []`. Output is one JSON object; see below. `obs doctor --live` re-checks this. |
+| 8 | Hooks with no `matcher` field work? | **Yes**, for `UserPromptSubmit`, `Stop` and `SessionStart`. The docs say a missing matcher means "match all". For `UserPromptSubmit` and `Stop` a matcher is ignored. For `SessionStart` it filters on `source`, so keep it absent. |
+
+## Fallbacks and consequences for later milestones
+
+- **`busy` can go stale (item 6).** A denied permission fires no `Stop` (and by
+  the docs, neither does an Esc interrupt), so the agent stays `busy` until its next prompt. For M1/M4, the relay
+  should not wait on `idle` forever. Options:
+  (a) treat `busy` with no probe update for N minutes as stuck and show it on the
+  dashboard;
+  (b) check the pane with `tmux capture-pane` for the empty `❯` input box;
+  (c) add a `Notification` hook (`notification_type: permission_prompt`, which
+  fires after about 6 s) or a `PermissionRequest` hook to mark `waiting`.
+  Proposed: (a) plus (c).
+- **Prompt text in `UserPromptSubmit` (item 4).** A 1,723-character prompt sent
+  with `send-keys -l` arrived as
+  `"\n\n<pasted_content id=\"1491\">\n<first ~1020 chars>\n</pasted_content id=\"1491\">\n\n<rest>"`.
+  A SHA-1 of the text we sent will not match the hook's `prompt` for long prompts.
+  Fallback: keep relay prompts short and on one line ("Read .work/HANDOFF.md and
+  follow it"), and include a nonce such as `[obs-relay 3f9a]` so the probe can
+  recognise its own prompts by substring, not by whole-text hash. Short prompts
+  (three tested, all under 100 characters, one with a newline) arrived verbatim.
+- **Threshold headroom (item 3).** A fresh session starts at about 10%, so a relay
+  threshold of 50% gives about 40 points of real work per session.
+
+## Sample payloads
+
+Trimmed. Home paths are shortened to `~`. Debug-log wrapper fields are omitted
+(`ts`, `cmd`, `event`, `agent`, `found_via`, `cwd`, `env`).
+
+`SessionStart` (startup):
+
+```json
+{
+  "session_id": "d8e17052-fd19-45b4-9e0f-2e19c092858c",
+  "transcript_path": "~/.claude/projects/<project-slug>/d8e17052-….jsonl",
+  "cwd": "~/…/observatory-obs-m0test",
+  "scratchpad_dir": "/private/tmp/…/scratchpad",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-opus-5-5"
+}
+```
+
+`SessionStart` after `/clear` has the same fields, with `"source": "clear"`, a new
+`session_id` and no `model`.
+
+`UserPromptSubmit`:
+
+```json
+{
+  "session_id": "ae31b7c9-…",
+  "transcript_path": "…",
+  "cwd": "…",
+  "scratchpad_dir": "…",
+  "prompt_id": "3ffa1adf-a185-4cf1-a0d9-f7ffd29a7029",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Without using any tools, what is the code word in your instructions? Reply with just the word."
+}
+```
+
+`Stop`:
+
+```json
+{
+  "session_id": "ae31b7c9-…",
+  "transcript_path": "…",
+  "cwd": "…",
+  "scratchpad_dir": "…",
+  "prompt_id": "3ffa1adf-a185-4cf1-a0d9-f7ffd29a7029",
+  "permission_mode": "default",
+  "effort": {"level": "high"},
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "CRIMSON",
+  "background_tasks": [],
+  "session_crons": []
+}
+```
+
+Status line, after the first response (`prompt_cache`, `rate_limits`,
+`output_style`, `thinking`, `fast_mode` and `workspace.repo` omitted):
+
+```json
+{
+  "session_id": "ae31b7c9-…",
+  "transcript_path": "…",
+  "cwd": "~/…/observatory-obs-m0test",
+  "prompt_id": "3ffa1adf-…",
+  "session_name": "Code word in instructions",
+  "model": {"id": "claude-opus-5-5", "display_name": "Opus 5.5"},
+  "workspace": {
+    "current_dir": "~/…/observatory-obs-m0test",
+    "project_dir": "~/…/observatory-obs-m0test",
+    "added_dirs": [],
+    "git_worktree": "observatory-obs-m0test"
+  },
+  "version": "2.1.337",
+  "cost": {
+    "total_cost_usd": 0.1536,
+    "total_duration_ms": 15452,
+    "total_api_duration_ms": 1057,
+    "total_lines_added": 0,
+    "total_lines_removed": 0
+  },
+  "context_window": {
+    "total_input_tokens": 39406,
+    "total_output_tokens": 8,
+    "context_window_size": 1000000,
+    "current_usage": {
+      "input_tokens": 2,
+      "output_tokens": 8,
+      "cache_creation_input_tokens": 18641,
+      "cache_read_input_tokens": 20763
+    },
+    "used_percentage": 10,
+    "remaining_percentage": 90
+  },
+  "exceeds_200k_tokens": false
+}
+```
+
+Before the first response (and right after `/clear`), `context_window` is:
+
+```json
+{"total_input_tokens": 0, "total_output_tokens": 0, "context_window_size": 1000000,
+ "current_usage": null, "used_percentage": null, "remaining_percentage": null}
+```
+
+`claude -p --output-format json` top-level keys (2.1.337): `api_error_status`,
+`credential_expires_at`, `duration_api_ms`, `duration_ms`,
+`fast_mode_disabled_reason`, `fast_mode_state`, `first_content_frame_ms`,
+`is_error`, `modelUsage`, `num_turns`, `permission_denials`, `queued_turn_count`,
+`result`, `result_index`, `safety_stops`, `session_id`, `stop_reason`,
+`subagent_stats`, `subtype`, `terminal_reason`, `time_to_request_ms`,
+`total_cost_usd`, `ttft_ms`, `ttft_stream_ms`, `type`, `usage`, `uuid`. The final
+text is in `result`. Check `is_error` and `permission_denials` as well.
+
+## send-keys delay
+
+None needed. Use `tmux send-keys -t <pane> -l "<text>"` then
+`tmux send-keys -t <pane> Enter` back to back. Keep relay prompts short (see above).
