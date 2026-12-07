@@ -1,0 +1,19 @@
+{
+ "session_id": "3414e662-3c6e-4211-b75f-fcec7cc3df6a",
+ "cwd": "/w/observatory-obs-m1test",
+ "prompt_id": "792e3b16-f287-4b14-bae4-ca4981469124",
+ "permission_mode": "default",
+ "effort": {
+  "level": "high"
+ },
+ "hook_event_name": "PostToolUseFailure",
+ "tool_name": "Bash",
+ "tool_input": {
+  "command": "mkdir /obs-m1-should-fail",
+  "description": "Create a directory at filesystem root"
+ },
+ "tool_use_id": "toolu_01BK3asnTqs9S9zMa8GUbkg2",
+ "error": "Exit code 1\nmkdir: /obs-m1-should-fail: Read-only file system",
+ "is_interrupt": false,
+ "duration_ms": 1447
+}

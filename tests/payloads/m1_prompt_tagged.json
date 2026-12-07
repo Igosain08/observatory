@@ -1,0 +1,8 @@
+{
+ "session_id": "3414e662-3c6e-4211-b75f-fcec7cc3df6a",
+ "cwd": "/w/observatory-obs-m1test",
+ "prompt_id": "e20ba6bc-96f7-4d2d-ab54-9e3f869ffbda",
+ "permission_mode": "default",
+ "hook_event_name": "UserPromptSubmit",
+ "prompt": "[obs-relay 3f9a] Without using any tools, reply with just the word ok."
+}

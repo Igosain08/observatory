@@ -20,7 +20,7 @@ SAMPLE_STATUSLINE = {
     "session_id": "doctor",
     "cwd": "/tmp",
     "workspace": {"current_dir": "/tmp"},
-    "context_window": {"used_percentage": 42.4},
+    "context_window": {"used_percentage": 42.4, "total_input_tokens": 84210},
 }
 LIVE_PROMPT = "List the files in the current directory, then reply with just the word ok."
 LIVE_TOOLS = "Read,Glob,Grep"
@@ -84,7 +84,7 @@ def check_probe_smoke() -> Check:
         line = out.stdout.strip()
         if out.returncode != 0:
             return Check(name, False, f"exit {out.returncode}: {out.stderr.strip()}")
-        if line != "doctor · ctx 42%":
+        if line != "doctor · ctx 84k 42%":
             return Check(name, False, f"unexpected output {line!r}")
         if not (home / "probe-debug.jsonl").is_file():
             return Check(name, False, "debug mode wrote no probe-debug.jsonl")

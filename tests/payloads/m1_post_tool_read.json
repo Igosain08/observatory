@@ -1,0 +1,27 @@
+{
+ "session_id": "3414e662-3c6e-4211-b75f-fcec7cc3df6a",
+ "cwd": "/w/observatory-obs-m1test",
+ "prompt_id": "c15635a3-cf28-4e9b-9a5b-588db49effb2",
+ "permission_mode": "default",
+ "effort": {
+  "level": "high"
+ },
+ "hook_event_name": "PostToolUse",
+ "tool_name": "Read",
+ "tool_input": {
+  "file_path": "/w/observatory-obs-m1test/SPEC.md",
+  "limit": 20
+ },
+ "tool_response": {
+  "type": "text",
+  "file": {
+   "filePath": "/w/observatory-obs-m1test/SPEC.md",
+   "content": "# Observatory: build spec\n\nObservatory is an agentic development environment for running several Claude Code\nagents in parallel on one repository. It extends the basic \"agents side by side,\neach in its own git worktree\" setup with two things:\n\n1. **Splitter.** You give one goal. Observatory proposes a plan of two to four\n   tasks, each with a branch and the files it owns. You edit and approve the plan,\n   and Observatory launches one agent per task.\n2. **Context relay.** Observatory watches how full each agent's context window is.\n   When an idle agent's context passes its limits, it has the agent write a handoff\n   note, clears the session, and restarts it from the note. Every agent keeps working in\n   the early part of its context window, where agents perform best.\n\nA third, smaller feature, **merge check**, merges all task branches in a scratch\nworktree and runs the tests before anything is pushed.\n\nThis file is written for a coding agent to build from. Build one milestone per\nsession, in order. Commit after each milestone. If a platform fact below turns out\nto be wrong on the installed version, stop and report it before working around it.",
+   "numLines": 20,
+   "startLine": 1,
+   "totalLines": 620
+  }
+ },
+ "tool_use_id": "toolu_0194q1vNAkfVno9GP2u7rqix",
+ "duration_ms": 7
+}

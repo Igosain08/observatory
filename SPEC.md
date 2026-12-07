@@ -221,8 +221,8 @@ updates do not change it. `ctx_tokens` and `ctx_size` are the status line's
 `context_window.total_input_tokens` and `context_window.context_window_size`.
 `tokens_base` is the first known `ctx_tokens` after startup or the last `/clear`.
 `last_prompt_tag` is the id from the last prompt's `[obs-relay <id>]` tag, or
-`null` when it had none. `reads` and `fails` are the `PostToolUse` counts since the
-last `/clear`.
+`null` when it had none. `reads` and `fails` are the counts from the
+`PostToolUse` and `PostToolUseFailure` hooks since the last `/clear`.
 
 ### events.jsonl
 
@@ -335,7 +335,8 @@ For each task, in plan order:
        "Stop": [{"hooks": [{"type": "command", "command": "obs-probe hook stop"}]}],
        "SessionStart": [{"hooks": [{"type": "command", "command": "obs-probe hook session-start"}]}],
        "Notification": [{"hooks": [{"type": "command", "command": "obs-probe hook notification"}]}],
-       "PostToolUse": [{"hooks": [{"type": "command", "command": "obs-probe hook post-tool"}]}]
+       "PostToolUse": [{"hooks": [{"type": "command", "command": "obs-probe hook post-tool"}]}],
+       "PostToolUseFailure": [{"hooks": [{"type": "command", "command": "obs-probe hook post-tool"}]}]
      }
    }
    ```
@@ -355,7 +356,7 @@ into the right pane.
 To confirm in M3:
 
 1. `claude --strict-mcp-config` starts a session with no MCP servers, and the status
-   line and all five hooks still work in it.
+   line and all six hooks still work in it.
 
 ## 7. obs-probe
 
@@ -382,16 +383,20 @@ nothing and exits 0, so it is harmless in sessions Observatory did not start.
 - `hook stop`: set `state: idle`.
 - `hook notification`: if `notification_type` is `permission_prompt` or
   `elicitation_dialog`, set `state: waiting`. If it is `idle_prompt` and `state`
-  is `busy`, set `state: idle`: this covers an answer of "No" to a permission
-  prompt, after which no `Stop` follows. Never set `waiting` from `idle_prompt`:
+  is `busy`, set `state: idle`. This was meant to cover an answer of "No" to a
+  permission prompt, after which no `Stop` follows, but M1 found that no
+  `idle_prompt` follows a "No" or an Esc interrupt (see below), so in practice it
+  rarely fires. Never set `waiting` from `idle_prompt`:
   an agent sitting at its input box is `idle`, and marking it `waiting` would
   block its relay. Ignore other types.
-- `hook post-tool`: if `state` is `waiting`, set it to `busy` (the user answered
-  the prompt and the tool ran). Then update the counts since the last clear:
+- `hook post-tool` (for both `PostToolUse` and `PostToolUseFailure`): if `state`
+  is `waiting`, set it to `busy` (the user answered the prompt and the tool ran).
+  Then update the counts since the last clear:
   - a `Read` call adds 1 to `reads[<file_path>]`, with the path relative to the
     worktree;
   - a `Bash` call that failed adds 1 to `fails[<command>]`, keyed by the command
-    text, trimmed and cut to 200 characters.
+    text, trimmed and cut to 200 characters. A failed call arrives only as
+    `PostToolUseFailure`, with the message in `error` and no `tool_response`.
 - `hook session-start`: if `source` is `clear`, set `cleared_at`, reset
   `ctx_pct`, `ctx_tokens` and `tokens_base` to unknown, and empty `reads` and
   `fails`.
@@ -399,18 +404,20 @@ nothing and exits 0, so it is harmless in sessions Observatory did not start.
 Every hook handler sets `hook_at`. Every handler exits 0, even on error, and logs
 errors to `.obs/probe-errors.log`.
 
-To confirm in M1:
+Confirmed in M1 (Claude Code 2.1.339, details in `docs/platform-notes.md`):
 
-1. Whether a `Notification` fires after the user answers "No" to a permission
-   prompt (no `Stop` fires then, see `docs/platform-notes.md` item 6). If none
-   does, the agent stays `waiting` until the user's next prompt. Record which
-   state the agent is in when the `idle_prompt` after a "No" arrives.
-2. That `total_input_tokens` is the current context size (it equals the sum of the
-   `current_usage` input fields) and not a running total over all turns. If it is
-   a running total, compute `ctx_tokens` from `current_usage` instead.
-3. Where a failed `Bash` command shows up: in `PostToolUse` with the failure in
-   `tool_response`, or only in a separate `PostToolUseFailure` event. In the
-   second case, register `hook post-tool` for that event too.
+1. No hook of any kind fires after the user answers "No" to a permission prompt:
+   no `Stop` and no `Notification`, including `idle_prompt`, over 4.5 minutes.
+   The agent stays `waiting` until the user's next prompt. After an Esc
+   interrupt, likewise nothing fires in 95 s, so the agent stays `busy`.
+   `idle_prompt` does fire 60 s after a normal `Stop`, when the agent is already
+   `idle`.
+2. `total_input_tokens` is the current context size: it equalled the sum of the
+   `current_usage` input fields at every update, and grew only from 39,138 to
+   40,406 over six turns.
+3. A failed `Bash` call fires only `PostToolUseFailure`, never `PostToolUse`. Its
+   payload has `error` (for example `"Exit code 1\n..."`) and no `tool_response`.
+   `hook post-tool` is registered for both events.
 
 ## 8. Context relay
 

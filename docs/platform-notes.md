@@ -165,3 +165,36 @@ text is in `result`. Check `is_error` and `permission_denials` as well.
 
 None needed. Use `tmux send-keys -t <pane> -l "<text>"` then
 `tmux send-keys -t <pane> Enter` back to back. Keep relay prompts short (see above).
+
+## M1 checks (2026-12-07, Claude Code 2.1.339)
+
+One hand-started session in a throwaway worktree, launched as
+`OBS_AGENT=m1 OBS_HOME=<scratch> OBS_PROBE_DEBUG=1 claude --strict-mcp-config`
+in tmux, with all hooks registered. The session started in auto mode; Shift+Tab
+switched it to manual mode so permission prompts appeared.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Does a `Notification` fire after "No" to a permission prompt? What state is the agent in when `idle_prompt` arrives? | **No hook of any kind fires after "No"**, watched for 4.5 minutes, so no `idle_prompt` arrives and the agent stays `waiting`. After an Esc interrupt, also nothing in 95 s, so it stays `busy`. `idle_prompt` does fire exactly 60 s after a normal `Stop`, when the agent is already `idle`. `permission_prompt` fired 7 s after the prompt appeared, both times. |
+| 2 | Is `total_input_tokens` the current context size? | **Yes.** At every status line update it equalled `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` from `current_usage`, and grew from 39,138 to 40,406 over six turns, several with tool calls. A running total would have passed 200k. |
+| 3 | Does a failed `Bash` reach `PostToolUse`? | **No, only `PostToolUseFailure`.** Its payload has `tool_name`, `tool_input`, `error` (`"Exit code 1\nmkdir: ...: Read-only file system"`), `is_interrupt` and `duration_ms`, and no `tool_response`. A successful `Read` arrives as `PostToolUse` with `tool_input.file_path` (and `limit`/`offset` when given). The settings register `hook post-tool` for both events. |
+
+Also seen:
+
+- With `--strict-mcp-config`, the status line and all six hooks worked. (Part of
+  the M3 "To confirm" item; that no MCP servers load is not checked yet.)
+- A tagged prompt `[obs-relay 3f9a] ...` reached `UserPromptSubmit` verbatim.
+- `/clear` gave `SessionStart` `source: clear` with a new `session_id`. No status
+  line payload from the old session arrived after it.
+- Probe timing with the state file lock: 28 ms warm (`obs doctor`).
+
+Hook order around an approved permission prompt:
+
+```text
+22:13:03.683 UserPromptSubmit
+22:13:11.045 Notification       permission_prompt  "Claude needs your permission"
+22:13:17.745 PostToolUseFailure Bash (approved, then failed)
+22:13:18.408 Stop
+```
+
+Captured payloads are in `tests/payloads/m1_*.json`.
