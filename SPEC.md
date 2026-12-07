@@ -29,12 +29,12 @@ tmux session "obs-<repo>"
 │ agent: api                   │ agent: ui                    │
 │ (claude, interactive)        │ (claude, interactive)        │
 │ ...                          │ ...                          │
-│ api · ctx 84k 9% · 100k/160k │ ui · ctx 131k 14% · relaying │  <- status lines
+│ api · ctx 84k 9% · 150k/220k │ ui · ctx 156k 16% · relaying │  <- status lines
 ├──────────────────────────────┴──────────────────────────────┤
 │ obs watch                                                   │
 │ AGENT  BRANCH    STATE    CTX        RELAYS  LAST HANDOFF   │
 │ api    obs/api   busy     84k  9%    0       -              │
-│ ui     obs/ui    relay    131k 14%   1       14:02 (ok)     │
+│ ui     obs/ui    relay    156k 16%   1       14:02 (ok)     │
 │ docs   obs/docs  waiting  52k  6%    2       13:51 (ok)     │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -229,11 +229,11 @@ last `/clear`.
 One JSON object per line, appended with a single `write()` call:
 
 ```json
-{"ts": "...", "agent": "api", "event": "relay_start", "id": "3f9a", "reason": "soft+commit", "tokens_before": 104322, "ctx_pct": 10}
+{"ts": "...", "agent": "api", "event": "relay_start", "id": "3f9a", "reason": "soft+commit", "tokens_before": 153418, "ctx_pct": 15}
 {"ts": "...", "agent": "api", "event": "handoff_ok", "status_bytes": 1830}
 {"ts": "...", "agent": "api", "event": "cleared"}
 {"ts": "...", "agent": "api", "event": "resumed"}
-{"ts": "...", "agent": "api", "event": "relay_done", "id": "3f9a", "tokens_before": 104322, "tokens_after": 41870}
+{"ts": "...", "agent": "api", "event": "relay_done", "id": "3f9a", "tokens_before": 153418, "tokens_after": 41870}
 ```
 
 `relay_done` is written at the first known `ctx_tokens` after the resume, since
@@ -254,7 +254,7 @@ the token count is unknown until the fresh session's first response.
 | `obs-probe statusline` / `obs-probe hook <event>` | Entry points called by Claude Code, not by people |
 
 `LIMITS` are the relay policy's numbers from section 8, with these defaults:
-`--min-growth 60k --soft 100k --hard 160k --repeat-reads 3 --repeat-fails 3`.
+`--min-growth 60k --soft 150k --hard 220k --repeat-reads 3 --repeat-fails 3`.
 Token values accept a `k` suffix. `obs launch` passes its limits on to `obs watch`.
 
 ## 5. Splitter
@@ -439,9 +439,9 @@ defaults are shown. Rules apply in this order:
 2. **Last step.** Do not relay if STATUS.md says "Last step: yes".
 3. **Minimum work** (`--min-growth 60k`). Do not relay unless `T - B` is at least
    60k.
-4. **Hard limit** (`--hard 160k`). If `T` is at least 160k, relay at the next
+4. **Hard limit** (`--hard 220k`). If `T` is at least 220k, relay at the next
    idle, whatever else is true.
-5. **Soft limit** (`--soft 100k`). If `T` is at least 100k, relay only when the
+5. **Soft limit** (`--soft 150k`). If `T` is at least 150k, relay only when the
    agent has made a commit since the last check, or, as an early trigger, has read
    the same file at least 3 times (`--repeat-reads 3`, the largest value in
    `reads`) or had the same command fail at least 3 times (`--repeat-fails 3`, the

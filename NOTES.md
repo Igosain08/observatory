@@ -35,7 +35,7 @@ Detail and sample payloads: `docs/platform-notes.md`. Items 1, 2, 7, 8 as in SPE
   the dashboard shows `stuck?` after 10 min busy with no hook call (SPEC 7, 9).
 - Relay prompts: one line, under 300 chars, start with `[obs-relay <id>]`; the probe
   stores the id as `last_prompt_tag` by substring match. No SHA-1 (SPEC 7, 8).
-- Relay uses token limits (min growth 60k, soft 100k, hard 160k), not one threshold.
+- Relay uses token limits (min growth 60k, soft 150k, hard 220k), not one threshold.
 
 ## M1 checks (SPEC 7, "To confirm in M1")
 - Does a `Notification` fire after "No" to a permission prompt, and what state is
