@@ -3,12 +3,29 @@ name = "observatory"
 version = "0.1.0"
 description = "Run several Claude Code agents in parallel on one repo"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.11"
+keywords = ["claude", "claude-code", "agents", "tmux", "git-worktree", "cli"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development",
+]
 dependencies = [
     "typer>=0.12",
     "rich>=13",
     "pyyaml>=6",
 ]
+
+[project.urls]
+Homepage = "https://igosain08.github.io/observatory/"
+Repository = "https://github.com/Igosain08/observatory"
+Design = "https://github.com/Igosain08/observatory/blob/main/SPEC.md"
 
 [project.scripts]
 obs = "observatory.cli:app"
