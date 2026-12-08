@@ -1,3 +1,3 @@
 option: ade
-repo: <REPO_URL>
-page: <PAGE_URL>
+repo: https://github.com/Igosain08/observatory
+page: https://igosain08.github.io/observatory/

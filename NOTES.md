@@ -1,7 +1,9 @@
 # Notes
 
 ## Working on
-M5 done. Next: M6 (demo and site).
+M6 done: pushed, Pages live at igosain08.github.io/observatory (custom layout in
+docs/_layouts + docs/assets/css, no theme), submission.txt filled. README, MIT
+LICENSE, CI (.github/workflows/tests.yml) added. Next: stretch goals, only if asked.
 
 ## Done
 - M0 `obs doctor`; M1 `state.py` + every probe handler (SPEC 7); M2 `paths.py`,
@@ -14,18 +16,20 @@ M5 done. Next: M6 (demo and site).
 - Anchored excludes; user prompt pauses continue until next commit (10a69b4).
 - M5 `merge.py`, `obs merge-check [--keep]`: dependency order, conflicts with
   files, missing branches, outside-owns report (warning only), tests with tail.
-  241 tests pass. Live: run-3 branches merge and pass; planted obs/clash
-  conflicted on notes/store.py and md-export still merged after it.
+  Live: run-3 branches merge and pass; planted obs/clash conflicted on
+  notes/store.py and md-export still merged after it.
+- After M5: done-when "passing" only after every step (698d4c3), `--model` on
+  plan and launch (bf66186), watch ignores early "passing" (e579d9e). 246 tests.
+- M6 demo (Opus plan, Sonnet agents, lowered limits): core relayed on its own
+  (soft+commit, 56,784 -> 42,747, 11 s); 8 commits in 1 min 53 s; merge-check
+  passed, 66 tests. Files in docs/demo-run/; attempt 1 in docs/demo-run-attempt1/.
 
 ## Demo
-- `demo/make-repo.sh [DEST]` (default `~/projects/obs-demo`; refuses paths in a repo).
-- Current plan.yaml (bak = old 2-task plan): goal "add tags and search, per-note
-  revision history with an undo endpoint, and Markdown export of all notes";
-  tasks `notes-core` (owns models/store/api/docs/tests) and `md-export`
-  (`notes/export.py`). "add tags and search" alone is too small to relay at the
-  test limits (agents finish in 2 steps).
-- Branches `obs/notes-core`, `obs/md-export` hold finished run-3 work and pass
-  `obs merge-check`. `m4-run1/*`, `m4-run2/*` are older test runs, safe to delete.
+- `~/projects/obs-demo`: the M6 demo repo (plan core/transfer/cli; branches
+  obs/core, obs/transfer, obs/cli, all merged-check clean).
+- `~/projects/obs-demo-attempt1`: M6 attempt 1 (no relay). `~/projects/obs-demo-
+  before-m6`: run-3 branches (obs/notes-core, obs/md-export) and m4-run1/2.
+- A goal needs several committed steps per agent to relay at the test limits.
 
 ## Half-done or broken
 - No failing tests.
@@ -76,4 +80,4 @@ M5 done. Next: M6 (demo and site).
   same branch starts from "Current step: start" despite earlier commits.
 
 ## Next step
-Build M6 (SPEC 12, 13): demo and site.
+Confirm the CI run on GitHub is green. Stretch goals (SPEC 12) only if the user asks.
