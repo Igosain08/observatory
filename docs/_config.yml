@@ -1,3 +1,19 @@
 title: Observatory
 description: Run several Claude Code agents in parallel on one repo, keep their context fresh, and check that their branches merge.
-theme: jekyll-theme-minimal
+repo_url: https://github.com/Igosain08/observatory
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+# Raw demo-run files stay as files; they are linked on GitHub, not rendered here.
+exclude:
+  - demo-run
+  - demo-run-attempt1

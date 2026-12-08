@@ -35,20 +35,20 @@ resume), and a **merge check**.
 
 ## What it looks like
 
-![The plan table from obs plan](images/plan.png)
+[![The plan table from obs plan](images/plan.png)](images/plan.png)
 *`obs plan`: the goal split into three tasks, each with the files it owns, the
 files it only reads, its dependencies and a done-when check. The warnings below
 the table are the interfaces the tasks agreed on.*
 
-![The tmux window: three agents and the dashboard](images/tmux.png)
+[![The tmux window: three agents and the dashboard](images/tmux.png)](images/tmux.png)
 *`obs launch`: one pane per agent, each with an Observatory status line
 (for example `core · ctx 47k 5% · 50k/60k`), and the `obs watch` dashboard along the bottom.*
 
-![A relay in the dashboard](images/relay.png)
+[![A relay in the dashboard](images/relay.png)](images/relay.png)
 *A relay: the dashboard shows the agent's relay count and last handoff, with the
 relay events underneath.*
 
-![The merge-check table](images/merge-check.png)
+[![The merge-check table](images/merge-check.png){: .narrow}](images/merge-check.png)
 *`obs merge-check`: every branch merged in a scratch worktree, with any files
 changed outside a task's ownership, then the test result.*
 
@@ -147,7 +147,7 @@ history, undo, export and import commands."* The splitter gave three tasks:
 `core` (store and API), `transfer` (export and import, depends on core) and `cli`
 (depends on both).
 
-| | |
+| Measure | Result |
 |---|---|
 | Agents | 3 (`core`, `transfer`, `cli`), all working at the same time |
 | Commits | 8 (core 3, transfer 2, cli 3) |
@@ -171,7 +171,7 @@ history, undo, export and import commands."* The splitter gave three tasks:
 The whole relay took **11 seconds** and gave back 14,037 tokens. `core` then
 finished its last step and committed it about 30 seconds later, and ended the run
 at 52,275 tokens. The other two agents ended at 48,689 and 52,589 tokens without
-needing a relay. The raw files are in [`demo-run/`](demo-run/): the plan, every
+needing a relay. The raw files are in [`demo-run/`](https://github.com/Igosain08/observatory/tree/main/docs/demo-run): the plan, every
 event, each agent's final `STATUS.md` and the merge-check output.
 
 ### From an earlier run
@@ -194,7 +194,7 @@ revision history with undo, and Markdown export; two agents, `notes-core` and
   merge check reported it as conflicted on `notes/store.py`, listed that file
   under "Outside owns" with a warning, and still merged `md-export` after it.
 
-The first attempt at this demo (in [`demo-run-attempt1/`](demo-run-attempt1/))
+The first attempt at this demo (in [`demo-run-attempt1/`](https://github.com/Igosain08/observatory/tree/main/docs/demo-run-attempt1))
 produced no relay: its largest agent finished at 59,473 tokens, 527 under the
 limit, and one agent stopped early (see Limitations).
 
@@ -252,7 +252,7 @@ are in [`platform-notes.md`](platform-notes.md).
   is due, and an agent that never pauses cannot be relayed until it does.
 - Agents decide when they are "done". The first demo attempt had an agent mark
   its check as passing after step 1 of 2 and stop, with its README step undone
-  ([details](demo-run-attempt1/NOTE.md)). The rule and `obs watch` now guard
+  ([details](https://github.com/Igosain08/observatory/blob/main/docs/demo-run-attempt1/NOTE.md)). The rule and `obs watch` now guard
   against this case, but the agent's own report is still what Observatory trusts.
 - Workspace trust relies on an undocumented field in `~/.claude.json`, which a
   future Claude Code version could change.
