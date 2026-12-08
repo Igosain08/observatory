@@ -24,6 +24,7 @@ WORK_DIR = ".work"
 SETTINGS_REL = ".claude/settings.local.json"
 EXCLUDES = [f"{paths.OBS_DIR}/", f"{WORK_DIR}/", "CLAUDE.local.md"]
 WATCH_LINES = 10
+BACKUP_SUFFIX = ".obs-backup"
 START_PROMPT = "Read your brief and STATUS.md, then plan and start the first step."
 
 HOOKS = {
@@ -228,14 +229,15 @@ def claude_config_path() -> Path:
     return Path(base) / ".claude.json" if base else Path.home() / ".claude.json"
 
 
-def pre_trust(root: Path) -> bool:
+def pre_trust(root: Path) -> str | None:
     """Mark the repo as trusted so agents skip the "trust this folder" dialog.
 
     Claude Code keys trust by the main repo root, also for sessions started in a
     linked worktree (seen in M3), so one entry covers every agent. Uses the
-    undocumented `projects.<path>.hasTrustDialogAccepted` field. Running sessions
-    also rewrite this file, so it is read, changed and renamed into place at once.
-    Returns True if it changed the file.
+    undocumented `projects.<path>.hasTrustDialogAccepted` field. Before changing
+    the file it copies it to `<file>.obs-backup`. Running sessions also rewrite
+    the file, so it is read, changed and renamed into place at once.
+    Returns a line describing the change, or None if the repo was already trusted.
     """
     path = claude_config_path()
     try:
@@ -246,19 +248,27 @@ def pre_trust(root: Path) -> bool:
         raise LaunchError(f"{path} is not valid JSON ({e})") from None
     if not isinstance(data, dict):
         raise LaunchError(f"{path} is not a JSON object")
+    key = str(root.resolve())
     projects = data.setdefault("projects", {})
-    entry = projects.setdefault(str(root.resolve()), {})
+    entry = projects.setdefault(key, {})
     if entry.get("hasTrustDialogAccepted") is True:
-        return False
+        return None
+    before = "absent"
+    if "hasTrustDialogAccepted" in entry:
+        before = json.dumps(entry["hasTrustDialogAccepted"])
     entry["hasTrustDialogAccepted"] = True
+    backup = path.with_name(path.name + BACKUP_SUFFIX)
+    if path.exists():
+        shutil.copy2(path, backup)  # keeps the file's permissions
     tmp = path.with_name(f"{path.name}.obs-{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n")
-    if path.exists():
-        os.chmod(tmp, path.stat().st_mode & 0o777)
-    else:
-        os.chmod(tmp, 0o600)
+    os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o600)
     os.replace(tmp, path)
-    return True
+    saved = f"backup in {backup}" if backup.exists() else "new file, no backup"
+    return (
+        f"changed {path}: projects[{json.dumps(key)}].hasTrustDialogAccepted "
+        f"{before} -> true ({saved})"
+    )
 
 
 # tmux
@@ -342,8 +352,9 @@ def launch(
             say(n)
         agents.append(Agent(task["name"], task["branch"], wt))
 
-    if pre_trust(root):
-        say(f"marked {root.resolve()} as trusted in {claude_config_path()}")
+    change = pre_trust(root)
+    if change:
+        say(change)
     for a in agents:
         state.update_state(str(home), a.name, lambda s, n=a.name: _reset(s, n))
     try:

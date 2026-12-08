@@ -23,6 +23,9 @@ M3 done. Next: M4 (relay and dashboard), on `~/projects/obs-demo`.
 - plan.yaml is block style. `obs plan` keeps `plan.yaml.bak`, writes even with errors.
 - `obs launch` pre-trusts the main repo root in `~/.claude.json` (user's choice over
   manual or tmux auto-answer). Trust is keyed by repo root, covers all worktrees.
+  Copies the file to `~/.claude.json.obs-backup` first and prints the change.
+- CLAUDE.local.md rule: keep going between steps; stop at done-when or when blocked
+  (blocker under "Open questions", commit, stop). Added after M3 agents paused.
 - Re-launch reuses worktrees and keeps STATUS.md; resets agent state files.
   `obs clean` refuses while the tmux session runs, even with `--force`.
 - Session name `obs-<repo>` (gives `obs-obs-demo`); panes.json has session,
@@ -45,8 +48,6 @@ M3 done. Next: M4 (relay and dashboard), on `~/projects/obs-demo`.
 - Catch stale busy/waiting sooner via `tmux capture-pane` (empty input box).
 - `obs clean` loses STATUS.md (excluded, uncommitted); a later re-launch on the
   same branch starts from "Current step: start" despite earlier commits.
-- Agents stop after each step and ask "go on?" (auto mode); M4's relay or the
-  brief may need "continue without asking between steps".
 
 ## Next step
 Build M4 (SPEC 8, 9, 12): `relay.py`, `watch.py`, `obs relay`. Replace the

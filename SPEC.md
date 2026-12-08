@@ -327,6 +327,9 @@ For each task, in plan order:
    - Edit only the files listed under "Owns" in the brief. If you need a change in
      a file another agent owns, write it under "Open questions" in STATUS.md and
      carry on.
+   - Work through the steps in your brief without asking for confirmation between
+     them. Stop only when the done-when check passes or you are blocked. If blocked,
+     write the blocker under "Open questions" in STATUS.md, commit, and stop.
    - Commit your work on this branch at the end of each step.
    - Keep STATUS.md current when asked to hand off.
    - When you start the last step of your task, set "Last step: yes" in STATUS.md.
@@ -350,7 +353,9 @@ For each task, in plan order:
 
 Then mark the main repo root as trusted in `~/.claude.json` (or
 `$CLAUDE_CONFIG_DIR/.claude.json`) if it is not already, so the agents do not stop
-at the trust dialog. Write the file atomically; running sessions also rewrite it.
+at the trust dialog. First copy the file to `.claude.json.obs-backup` beside it,
+and print the change made. Write the file atomically; running sessions also
+rewrite it.
 
 Then open tmux:
 

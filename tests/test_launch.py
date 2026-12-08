@@ -139,6 +139,8 @@ def test_launch_creates_worktrees_and_files(repo, fake_tmux):
         local = (wt / "CLAUDE.local.md").read_text()
         assert local.startswith(f'# You are agent "{t["name"]}" in an Observatory session')
         assert "@.work/BRIEF.md\n@.work/STATUS.md" in local
+        assert "without asking for confirmation between" in local
+        assert 'write the blocker under "Open questions" in STATUS.md, commit, and stop' in local
         settings = json.loads((wt / ".claude" / "settings.local.json").read_text())
         assert settings["statusLine"]["command"] == "obs-probe statusline"
         assert set(settings["hooks"]) == set(launch.HOOKS)
@@ -299,42 +301,58 @@ def test_settings_exclude_skipped_when_already_ignored(repo, fake_tmux):
 def test_pre_trust_creates_entry(repo, tmp_path):
     config = tmp_path / "claude-config" / ".claude.json"
     assert launch.claude_config_path() == config
-    assert launch.pre_trust(repo) is True
+    key = str(repo.resolve())
+    change = launch.pre_trust(repo)
+    assert change == (
+        f'changed {config}: projects["{key}"].hasTrustDialogAccepted absent -> true '
+        "(new file, no backup)"
+    )
     data = json.loads(config.read_text())
-    assert data == {"projects": {str(repo.resolve()): {"hasTrustDialogAccepted": True}}}
+    assert data == {"projects": {key: {"hasTrustDialogAccepted": True}}}
     assert config.stat().st_mode & 0o777 == 0o600
-    assert launch.pre_trust(repo) is False  # already trusted: file left alone
+    assert launch.pre_trust(repo) is None  # already trusted: file left alone
+    assert not config.with_name(".claude.json.obs-backup").exists()
 
 
-def test_pre_trust_keeps_other_settings(repo, tmp_path):
+def test_pre_trust_backs_up_and_keeps_other_settings(repo, tmp_path):
     config = tmp_path / "claude-config" / ".claude.json"
+    backup = config.with_name(".claude.json.obs-backup")
+    key = str(repo.resolve())
     other = {"numStartups": 7, "projects": {"/x": {"allowedTools": ["Read"]}}}
-    other["projects"][str(repo.resolve())] = {"hasTrustDialogAccepted": False, "mcpServers": {}}
-    config.write_text(json.dumps(other))
+    other["projects"][key] = {"hasTrustDialogAccepted": False, "mcpServers": {}}
+    original = json.dumps(other)
+    config.write_text(original)
     config.chmod(0o640)
-    assert launch.pre_trust(repo) is True
+    change = launch.pre_trust(repo)
+    assert change == (
+        f'changed {config}: projects["{key}"].hasTrustDialogAccepted false -> true '
+        f"(backup in {backup})"
+    )
+    assert backup.read_text() == original
+    assert backup.stat().st_mode & 0o777 == 0o640
     data = json.loads(config.read_text())
     assert data["numStartups"] == 7 and data["projects"]["/x"] == {"allowedTools": ["Read"]}
-    assert data["projects"][str(repo.resolve())] == {
-        "hasTrustDialogAccepted": True,
-        "mcpServers": {},
-    }
+    assert data["projects"][key] == {"hasTrustDialogAccepted": True, "mcpServers": {}}
     assert config.stat().st_mode & 0o777 == 0o640
-    assert list(config.parent.iterdir()) == [config]  # no temp file left behind
+    assert sorted(config.parent.iterdir()) == [config, backup]  # no temp file left
 
 
 def test_pre_trust_bad_json(repo, tmp_path):
-    (tmp_path / "claude-config" / ".claude.json").write_text("{nope")
+    config = tmp_path / "claude-config" / ".claude.json"
+    config.write_text("{nope")
     with pytest.raises(launch.LaunchError, match="not valid JSON"):
         launch.pre_trust(repo)
+    assert config.read_text() == "{nope"
 
 
 def test_launch_pre_trusts_repo(repo, fake_tmux, tmp_path):
+    config = tmp_path / "claude-config" / ".claude.json"
+    config.write_text("{}")
     write_plan(repo)
     notes = []
     launch.launch(repo, launch.parse_limits({}), say=notes.append)
-    assert any(n.startswith("marked ") and "as trusted" in n for n in notes)
-    data = json.loads((tmp_path / "claude-config" / ".claude.json").read_text())
+    assert any(n.startswith(f"changed {config}:") and "backup in" in n for n in notes)
+    data = json.loads(config.read_text())
     assert data["projects"][str(repo.resolve())]["hasTrustDialogAccepted"] is True
 
 
