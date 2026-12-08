@@ -1,0 +1,277 @@
+---
+title: Observatory
+---
+
+# Observatory
+
+**Run several Claude Code agents in parallel on one repo, keep each one's context
+fresh, and check that their branches merge.**
+
+Observatory is a small Python command-line tool, `obs`. You give it a goal. It
+splits the goal into tasks with separate files, starts one Claude Code agent per
+task in its own git worktree, shows them side by side in tmux, restarts any agent
+whose context fills up without losing its place, and finally merges every branch
+in a scratch worktree and runs the tests.
+
+## The problem
+
+One Claude Code session works on one thing at a time, and its context window
+fills as it works. Running several sessions by hand on the same repo goes wrong
+in predictable ways:
+
+- **They collide.** Two agents edit the same file in the same checkout, or on
+  branches that no longer merge.
+- **You lose track.** Each agent lives in its own terminal. Which one is waiting
+  for you? Which one is nearly out of context?
+- **Long sessions degrade.** As the context fills, the agent rereads files and
+  repeats failed commands. Starting fresh helps, but only if the new session
+  knows what the old one had done.
+- **Nobody checks the combination.** Each branch passes its own tests; the merge
+  of all of them may not.
+
+Observatory handles each of these: separate worktrees and owned files, one tmux
+window with a live dashboard, an automatic **context relay** (hand off, `/clear`,
+resume), and a **merge check**.
+
+## What it looks like
+
+![The plan table from obs plan](images/plan.png)
+*`obs plan`: the goal split into three tasks, each with the files it owns, the
+files it only reads, its dependencies and a done-when check. The warnings below
+the table are the interfaces the tasks agreed on.*
+
+![The tmux window: three agents and the dashboard](images/tmux.png)
+*`obs launch`: one pane per agent, each with an Observatory status line
+(for example `core · ctx 47k 5% · 50k/60k`), and the `obs watch` dashboard along the bottom.*
+
+![A relay in the dashboard](images/relay.png)
+*A relay: the dashboard shows the agent's relay count and last handoff, with the
+relay events underneath.*
+
+![The merge-check table](images/merge-check.png)
+*`obs merge-check`: every branch merged in a scratch worktree, with any files
+changed outside a task's ownership, then the test result.*
+
+## The tools it brings together
+
+| Tool | What Observatory uses it for |
+|---|---|
+| **Claude Code** | Each agent is an ordinary interactive `claude` session. The splitter is a headless `claude -p` call with read-only tools. |
+| **git worktrees** | Each agent gets its own checkout (`<repo>-obs-<name>`) on its own branch, so agents never share a working tree. The merge check uses one more, temporary, worktree. |
+| **tmux** | One window holds every agent pane and the dashboard. Observatory types into panes with `tmux send-keys` to hand off, clear and resume agents. |
+| **Hooks** | `UserPromptSubmit`, `Stop`, `SessionStart`, `Notification`, `PostToolUse` and `PostToolUseFailure` report each agent's state (busy, idle, waiting), its restarts, the files it rereads and the commands that keep failing. |
+| **The status line** | Reports each agent's context size every few seconds, and shows it in the agent's own pane. |
+
+Hooks and the status line both call one small entry point, `obs-probe`, which uses
+only the standard library, finishes in a few tens of milliseconds and writes each
+agent's state to `.obs/agents/<name>.json`.
+
+## How you work in it
+
+1. **Plan.** `obs plan "<goal>" --agents 3` asks Claude to split the goal and
+   writes `.obs/plan.yaml`. The planner is asked for done-when checks that can
+   pass inside each task's own worktree; `obs plan` then checks that no file is
+   owned by two tasks and that dependencies exist and have no cycles. You read
+   the table and edit the file if needed.
+2. **Launch.** `obs launch` creates one worktree per task and writes the agent's
+   brief (goal, owned files, read-only files, done-when check, the other agents
+   and the agreed interfaces), a `STATUS.md` it keeps up to date, and the hook
+   and status line settings. Then it opens tmux with every agent started on its
+   brief.
+3. **Watch.** The bottom pane runs `obs watch`: a table of every agent's state,
+   context size, relays, last handoff and commits, plus the latest events. It
+   also runs the relay and keeps the agents moving (below). Press `r` and an
+   agent's number to force a relay, or run `obs relay <agent>`.
+4. **Merge check.** `obs merge-check` merges every branch in dependency order in
+   a scratch worktree, reports conflicts with their files, runs the tests, and
+   reports files each branch changed outside its ownership. Nothing is pushed
+   and no branch is changed. `obs stop` and `obs clean` close the session and
+   remove the worktrees; the branches stay.
+
+## How the agents fit in
+
+**Independent sessions.** Agents do not talk to each other. Each is a separate
+Claude Code session that knows, from its brief, what it owns, what the others own
+and which interfaces they agreed on. A task that depends on another builds and
+tests against that agreed interface, with a small stand-in where needed; the real
+combination is checked by the merge check.
+
+**Owned files.** The plan gives every file to at most one task. The agent's rules
+say to edit only its own files and to write any change it needs elsewhere under
+"Open questions" in `STATUS.md`. This is a rule in the prompt, not enforcement;
+the merge check reports any file a branch changed outside its ownership.
+
+**Steps and continue prompts.** Agents commit after each step and end their turn
+instead of asking for confirmation. `obs watch` then types a short, tagged
+"continue" prompt, unless `STATUS.md` says the task is done. Three continue
+prompts in a row without a new commit mark the agent **needs you**, and a prompt
+you type yourself pauses them until the agent's next commit.
+
+**The relay.** When an agent's context has grown enough, `obs watch` waits until
+it is idle and then:
+
+1. *handoff*: asks it to commit and rewrite `STATUS.md` (done, half-done,
+   decisions, the single next step);
+2. *clear*: types `/clear`, which starts a fresh session in the same worktree;
+3. *resume*: the fresh session reloads its brief and `STATUS.md` and continues
+   with the next step.
+
+Every relay prompt carries a tag such as `[obs-relay d79e]`, so Observatory can
+tell its own prompts from yours. If you type during a relay, it stops.
+
+**The adaptive policy.** The relay does not fire at one fixed number. In order:
+
+1. never touch an agent that is busy or waiting for you;
+2. never relay an agent already on its last step;
+3. only relay after real work: context grown by at least `--min-growth`
+   (default 60k tokens) since the last restart;
+4. past `--hard` (default 220k), relay at the next idle;
+5. past `--soft` (default 150k), relay only at a natural break, meaning the agent
+   has just committed, or early if it is going in circles (the same file read 3
+   times, or the same command failing 3 times);
+6. otherwise, leave it alone.
+
+## Results from the demo run
+
+> **Lowered limits.** To make a relay happen within minutes on a small app, the
+> demo used `--soft 50k --hard 60k --min-growth 15k` instead of the defaults
+> (`150k / 220k / 60k`). **Planning used Opus** (`obs plan --model opus`) and **the
+> three agents used Sonnet** (`obs launch --model sonnet`).
+
+The demo app is a small notes web app (four modules, 8 tests). The goal: *"add three
+things: in the store and API, tags, search with ranking, per-note revision
+history with undo and redo endpoints, pinned and archived notes, and sorted,
+paginated listing; export and import modules for Markdown and CSV export and
+JSON import with validation; and a command-line tool with list, search, show,
+history, undo, export and import commands."* The splitter gave three tasks:
+`core` (store and API), `transfer` (export and import, depends on core) and `cli`
+(depends on both).
+
+| | |
+|---|---|
+| Agents | 3 (`core`, `transfer`, `cli`), all working at the same time |
+| Commits | 8 (core 3, transfer 2, cli 3) |
+| Time from launch to last commit | 1 min 53 s |
+| Continue prompts | 5, no agent stalled |
+| Relays | 1, automatic |
+| Merge check | all 3 branches merged, no conflicts, no files outside ownership |
+| Tests on the merged code | **66 passed** (8 before the run) |
+| Change on top of `main` | 14 files, +1,275 / −26 lines |
+
+**The relay**, from `events.jsonl` (times from launch):
+
+| Time | Event |
+|---|---|
+| 73.5 s | `relay_start` for `core`, reason `soft+commit`, at **56,784 tokens** |
+| 80.5 s | `handoff_ok`: `STATUS.md` rewritten (1,417 bytes) |
+| 80.8 s | `cleared`: a fresh session started |
+| 82.6 s | `resumed`: the fresh session picked up the next step |
+| 84.6 s | `relay_done` at **42,747 tokens** |
+
+The whole relay took **11 seconds** and gave back 14,037 tokens. `core` then
+finished its last step and committed it about 30 seconds later, and ended the run
+at 52,275 tokens. The other two agents ended at 48,689 and 52,589 tokens without
+needing a relay. The raw files are in [`demo-run/`](demo-run/): the plan, every
+event, each agent's final `STATUS.md` and the merge-check output.
+
+### From an earlier run
+
+These numbers come from an earlier run on the same app (goal: tags and search,
+revision history with undo, and Markdown export; two agents, `notes-core` and
+`md-export`, on Claude Code's default model, same lowered limits):
+
+- **An automatic relay at the hard limit:** `notes-core` reached 60,773 tokens and
+  went through handoff, clear and resume in 32 seconds, down to 42,055 tokens. The
+  fresh session went straight to step 3 of 3 from `STATUS.md` and committed it 30
+  seconds after the resume.
+- **The end-to-end merge passed although neither agent could test the combined
+  code alone.** `notes-core`'s `GET /export` route imports `md-export`'s module,
+  which did not exist in `notes-core`'s worktree. Each agent tested against the
+  agreed interface; the merge check was the first place the two met, and the full
+  test suite passed on the merged code.
+- **The "Outside owns" column flagged a planted conflict.** A throwaway branch
+  `clash`, declared as owning only `notes/clash.py`, edited `notes/store.py`. The
+  merge check reported it as conflicted on `notes/store.py`, listed that file
+  under "Outside owns" with a warning, and still merged `md-export` after it.
+
+The first attempt at this demo (in [`demo-run-attempt1/`](demo-run-attempt1/))
+produced no relay: its largest agent finished at 59,473 tokens, 527 under the
+limit, and one agent stopped early (see Limitations).
+
+## What building it taught us about Claude Code
+
+Every platform fact was checked by hand before it was relied on; the full notes
+are in [`platform-notes.md`](platform-notes.md).
+
+- **Typing into a session works.** `tmux send-keys -l "<text>"` followed by
+  `Enter` submits a prompt with no delay. Long prompts (over about 1,000
+  characters) reach the `UserPromptSubmit` hook wrapped as pasted content, so
+  Observatory recognises its prompts by a short tag, not by their full text.
+- **`/clear` is a clean restart.** It fires `SessionStart` with `source: clear`
+  and a new session id, and re-reads `CLAUDE.local.md` and the files it imports.
+  That is what makes the relay possible: the brief and `STATUS.md` come back by
+  themselves.
+- **Some moments fire no hook.** Answering "No" to a permission prompt, or
+  pressing Esc, fires nothing, so an agent can look busy or waiting long after it
+  stopped. The dashboard marks such agents `needs you?` after 10 minutes.
+- **The status line's `total_input_tokens` is the current context size**, not a
+  running total, and a fresh session already holds about 40k tokens (system
+  prompt and project files). Relay limits are best set in tokens of growth.
+- **A failed Bash command fires only `PostToolUseFailure`**, never `PostToolUse`,
+  so both must be hooked to count repeated failures.
+- **Workspace trust is stored per repo, not per folder.** Each new worktree
+  showed the "trust this folder" dialog, and accepting it recorded trust under
+  the main repo's path. Observatory sets that (undocumented) field before
+  launching, after backing up the config file.
+- **`--strict-mcp-config` drops your MCP servers but not the built-in ones.**
+  Agents started without the user's and claude.ai connectors, but the built-in
+  browser server still loaded.
+- **Agents that work straight through never go idle until the end.** The relay
+  can only act on an idle agent, so with "don't stop between steps" it had
+  nothing to act on. Ending the turn after each commit, with an automatic
+  continue prompt, gave it a safe point at every commit.
+- **Agents mark themselves done too early.** One agent reported its check as
+  passing after step 1 of 2, because its tests passed. The rule now says to mark
+  it only when every step is done, and `obs watch` ignores "passing" while
+  `STATUS.md` still lists a next step.
+
+## Limitations
+
+- Claude Code only, macOS and Linux only, and tmux is required.
+- The relay types into panes. If you are typing in a pane at the same moment, the
+  relay aborts, but the two can still collide.
+- The handoff is only as good as the agent's `STATUS.md`. A thin note loses
+  context.
+- File ownership is a rule in the prompt, not enforcement. An agent can still
+  edit a file it does not own. The merge check reports it and catches the
+  resulting conflicts.
+- The splitter's plan needs a human review. It can split badly on unfamiliar
+  code, and it may merge parts you hoped would be separate: in this demo it took
+  a reworded goal to get three tasks.
+- The relay acts only at idle moments. A small task can finish before any relay
+  is due, and an agent that never pauses cannot be relayed until it does.
+- Agents decide when they are "done". The first demo attempt had an agent mark
+  its check as passing after step 1 of 2 and stop, with its README step undone
+  ([details](demo-run-attempt1/NOTE.md)). The rule and `obs watch` now guard
+  against this case, but the agent's own report is still what Observatory trusts.
+- Workspace trust relies on an undocumented field in `~/.claude.json`, which a
+  future Claude Code version could change.
+- The demo run used lowered relay limits and a small app, so it shows the
+  mechanism working, not how it behaves on a large codebase over hours.
+
+## Future work
+
+- Plan-time conflict warnings from `git log` co-change history.
+- A cost column in the dashboard from the status line's `cost.total_cost_usd`.
+- Relay limits per agent in `plan.yaml`.
+- Spot stale `busy` or `waiting` agents sooner by checking the pane with
+  `tmux capture-pane` for an empty input box.
+- Keep `STATUS.md` after `obs clean`, so a re-launch on the same branch does not
+  start from "Current step: start".
+- Print the plan's done-when checks under the table, where narrow terminals
+  squeeze them.
+
+## Source
+
+The code, the full design (`SPEC.md`) and the test suite are on GitHub:
+**[github.com/Igosain08/observatory](https://github.com/Igosain08/observatory)**.
