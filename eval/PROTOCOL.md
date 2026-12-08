@@ -116,15 +116,53 @@ The same everywhere:
 | Interventions | User prompts, permission waits, stalls and failed relays, from `events.jsonl` |
 | Relays and compactions | `relay_done` events (C); `compact_boundary` records in transcripts (A and C) |
 
-## Sizing the big run
+## The big run: a jq clone
 
-The big scope adds applicators and local references to the small one, chosen so
-that the single agent's context passes about 300k tokens and at least one C agent
-passes 150k (so a relay happens). It is set from the small run's measured context
-growth and written below **before** the big run starts. After the big run there is
-no re-sizing: if it misses the targets, that is reported as it is.
+Written after the small run and before the big one.
 
-*Big scope and its predicted peak context: not set yet (after the small run).*
+**Why the task changed.** The plan was to grow the JSON Schema scope until the
+single agent's context passed about 300k tokens. The small run showed that this
+cannot work: run A's context grew only from 40k to 52k over 9 calls, about 4k per
+part of the plan. Even the full 2020-12 spec would predict a peak of roughly
+120-160k for A, and no relay in C at the default 150k limit. With the user's
+agreement the big run uses a larger task instead.
+
+- **Task:** build `jqlite`, jq 1.8 in pure Python: `jqlite.compile(text)` (raises
+  `JqError` on a compile error) and `program.run(value)` (an iterator over the
+  outputs). The scope is in `eval/starter/jq/README.md`: the whole language and
+  every builtin except modules, extra inputs, the environment and file names.
+  Visible examples: 49 cases in `eval/examples/big.json`, written for this
+  protocol and checked against the real jq.
+- **Hidden grader:** jq's own test files at
+  [jqlang/jq](https://github.com/jqlang/jq) commit
+  `23f17c33b99de21bf0391a44586dd79299f7f815` (jq-1.8.2-93), cloned to
+  `~/projects/jq-suite`: `jq.test`, `man.test`, `onig.test`, `manonig.test`,
+  `base64.test` and `uri.test`, not `optional.test`. The rules mirror jq's
+  harness (`src/jq_test.c`): the outputs must equal the expected values in order,
+  with nothing extra, and an error after the last expected output still passes.
+  Two differences: a `%%FAIL` test passes on any compile error, without matching
+  jq's message text, and tests are left out when their program uses modules,
+  `input`/`inputs`, `env`/`$ENV`, `input_filename` or `$__prog_args`, or when their
+  JSON uses `nan`, which Python cannot parse. That leaves **945 tests**. Each test
+  may take 5 s; the runner sets `TZ=UTC`.
+- **Reference points:** the stub scores 14 of 945 (1.5%), the `%%FAIL` tests,
+  since it raises on everything. The real jq 1.7.1 (`/usr/bin/jq`, run through the
+  same harness) scores **81.7%**, missing mostly what 1.8 added.
+- **Kept from the small run:** conditions, model, Claude Code version, operator
+  rules, stop rule (4-hour cap), integration rule and measurements. Opus plans the
+  big task once, as before. The starter also denies running `jq` and reading the
+  jq clone, and its CLAUDE.md forbids using jq's source, tests or manual.
+
+**Prediction**, from the small run's ~1.35k tokens of growth per call and a jq
+clone of several thousand lines that has to be debugged against its examples:
+
+- A's peak context reaches **250k-400k** (central guess 300k), with no
+  compaction.
+- At least one C agent passes **150k**, so at least one relay fires in C.
+- Final scores: A and C both between 50% and 85%.
+
+If these miss, that is reported as it is. The big run is not re-sized or re-run
+to hit them.
 
 ## Deviations
 
@@ -136,3 +174,6 @@ no re-sizing: if it misses the targets, that is reported as it is.
   so the panes ran the pinned 2.1.304 rather than the auto-updating install in
   `~/.local/bin` (2.1.340 on the day). The transcripts confirm 2.1.304 for every
   agent session.
+- **Big task (before the big run).** The big run is a jq clone instead of a
+  larger JSON Schema scope; see "The big run: a jq clone" for why. Decided with
+  the user after the small run, before any big-run planning.

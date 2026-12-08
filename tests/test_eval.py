@@ -402,3 +402,115 @@ def test_report_summarizes_and_tabulates(run_repo, tmp_path, monkeypatch):
     table = (docs / "results.md").read_text()
     assert "| small | C | 1 | 2 | 6.7 | 66.7 |" in table
     assert "small,C,1,2" in (docs / "results.csv").read_text()
+
+
+# jqsuite.py and runner_jq.py (the big run)
+
+import jqsuite  # noqa: E402
+
+JQ_TEST = """# comment
+.
+{"a":1}
+{"a":1}
+
+.[]
+[1,2]
+1
+2
+
+%%FAIL
+{
+jq: error: syntax error
+
+%%FAIL IGNORE MSG
+}
+whatever
+
+  # indented comment
+input
+null
+1
+
+[.[]|tojson]
+[nan]
+["null"]
+"""
+
+FAKE_JQ = '''
+class JqError(Exception):
+    pass
+
+
+class Program:
+    def __init__(self, text):
+        self.text = text
+
+    def run(self, value):
+        if self.text == ".":
+            yield value
+        elif self.text == ".[]":
+            yield from value
+        elif self.text == "1, error":
+            yield 1
+            raise JqError("boom")
+        elif self.text == "1, 2":
+            yield 1
+            yield 2
+        elif self.text == "loop":
+            while True:
+                pass
+
+
+def compile(text):
+    if text in ("{", "}"):
+        raise JqError("syntax error")
+    return Program(text)
+'''
+
+
+def test_jq_parse_and_exclusions():
+    tests = jqsuite.parse(JQ_TEST, "jq")
+    assert [t["program"] for t in tests] == [".", ".[]", "{", "}", "input", "[.[]|tojson]"]
+    assert tests[1]["outputs"] == ["1", "2"] and tests[1]["input"] == "[1,2]"
+    assert tests[2] == {"file": "jq", "line": 12, "program": "{", "fail": True}
+    kept = [t["program"] for t in tests if jqsuite.gradable(t)]
+    assert kept == [".", ".[]", "{", "}"]  # input needs more inputs; nan is not JSON
+
+
+def jq_case(program, given="null", outputs=(), fail=False):
+    if fail:
+        return {"file": "jq", "program": program, "fail": True}
+    return {"file": "jq", "program": program, "input": given, "outputs": list(outputs)}
+
+
+def test_runner_jq_rules(tmp_path, monkeypatch):
+    monkeypatch.setenv("OBS_EVAL_PER_TEST", "1")
+    co = tmp_path / "co"
+    (co / "jqlite").mkdir(parents=True)
+    (co / "jqlite" / "__init__.py").write_text(FAKE_JQ)
+    cases = [
+        jq_case(".", '{"a":1,"b":[1.0,true]}', ['{"b":[1,true],"a":1}']),  # JSON equality
+        jq_case(".", "[1]", ["[true]"]),  # 1 is not true
+        jq_case(".[]", "[1,2]", ["1", "2"]),
+        jq_case(".[]", "[1,2]", ["1"]),  # a superfluous output fails
+        jq_case(".[]", "[1]", ["1", "2"]),  # too few outputs fails
+        jq_case("1, error", "null", ["1"]),  # an error after the last output passes
+        jq_case("1, error", "null", ["1", "2"]),  # an error before it fails
+        jq_case("{", fail=True),  # compile error expected and raised
+        jq_case(".", fail=True),  # compiled, but should not have
+        jq_case("loop", "null", ["1"]),  # times out
+        jq_case("1, 2", "null", ["1", "2"]),
+    ]
+    results, error = grade.run_tests(co, cases, grade.RUNNERS["big"])
+    assert error is None
+    assert results == [True, False, True, False, False, True, False, True, False, False, True]
+
+
+def test_big_starter_examples_fail_on_the_stub(tmp_path):
+    repo = tmp_path / "big"
+    eval_setup.make_repo(repo, "big")
+    assert (repo / "jqlite" / "__init__.py").exists()
+    assert "$keywords" not in (repo / "README.md").read_text()
+    out = subprocess.run([sys.executable, "examples/run.py"], cwd=repo, capture_output=True,
+                         text=True)  # fmt: skip
+    assert out.returncode == 1 and "3/49 examples pass" in out.stdout  # the compile-error ones

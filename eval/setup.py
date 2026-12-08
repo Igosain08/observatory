@@ -26,19 +26,30 @@ from string import Template
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import jqsuite  # noqa: E402
 import suite  # noqa: E402
 import usage  # noqa: E402
 from observatory import paths  # noqa: E402
 from observatory import plan as plan_mod  # noqa: E402
 
 OUT = Path("~/projects/obs-eval")
-STARTER = HERE / "starter"
 PLANS = HERE / "plans"
 TEST_COMMAND = "python3 examples/run.py"
-GOAL = (
-    "Implement jsonschema_lite.validate for every keyword in README.md's Scope, "
-    "so that python3 examples/run.py passes"
-)
+# Each size: its starter folder, the goal given to `obs plan`, and the suite pin.
+TASKS = {
+    "small": {
+        "starter": HERE / "starter" / "jsonschema",
+        "goal": "Implement jsonschema_lite.validate for every keyword in README.md's Scope, "
+        "so that python3 examples/run.py passes",
+        "suite_commit": suite.SUITE_COMMIT,
+    },
+    "big": {
+        "starter": HERE / "starter" / "jq",
+        "goal": "Implement jqlite, jq 1.8 in pure Python, covering everything in "
+        "README.md's Scope, so that python3 examples/run.py passes",
+        "suite_commit": jqsuite.JQ_COMMIT,
+    },
+}
 IDENTITY = ["-c", "user.name=obs-eval", "-c", "user.email=obs-eval@localhost"]
 MODELS = {"plan": "opus", "agents": "sonnet"}
 CONDITIONS = {
@@ -62,15 +73,17 @@ def make_repo(dest: Path, size: str) -> str:
     """Copy the starter for SIZE to DEST and commit it on main. Returns the commit."""
     if dest.exists():
         raise SetupError(f"{dest} already exists; pick another --run or remove it")
-    if size not in suite.SCOPES:
+    if size not in TASKS:
         raise SetupError(f"unknown size {size!r}")
     examples = HERE / "examples" / f"{size}.json"
     if not examples.exists():
         raise SetupError(f"no visible examples for {size}: {examples}")
-    shutil.copytree(STARTER, dest, ignore=shutil.ignore_patterns("__pycache__"))
-    words = "\n".join(f"- `{k}`" for k in suite.SCOPES[size]["keywords"])
-    readme = dest / "README.md"
-    readme.write_text(Template(readme.read_text()).substitute(keywords=words))
+    starter = TASKS[size]["starter"]
+    shutil.copytree(starter, dest, ignore=shutil.ignore_patterns("__pycache__"))
+    if size in suite.SCOPES:  # the JSON Schema README lists the size's keywords
+        words = "\n".join(f"- `{k}`" for k in suite.SCOPES[size]["keywords"])
+        readme = dest / "README.md"
+        readme.write_text(Template(readme.read_text()).substitute(keywords=words))
     shutil.copyfile(examples, dest / "examples" / "cases.json")
     git(["init", "-q", "-b", "main"], dest)
     git(["add", "-A"], dest)
@@ -135,7 +148,7 @@ def cmd_plan(size: str, out: Path) -> Path:
     record(dest, size=size, cond="plan", starter_commit=commit, created=now())
     print(f"Made {dest}. Plan it once with Opus, then review the table:\n")
     print(f"  cd {dest}")
-    cmd = ["obs", "plan", GOAL, "--model", MODELS["plan"], "--test", TEST_COMMAND]
+    cmd = ["obs", "plan", TASKS[size]["goal"], "--model", MODELS["plan"], "--test", TEST_COMMAND]
     print(f"  {shlex.join(cmd)}")
     print(f"\nThen: uv run python eval/setup.py freeze --size {size}")
     return dest
@@ -178,7 +191,7 @@ def cmd_run(size: str, cond: str, run: int, out: Path) -> Path:
         raise SetupError("the plan does not fit the new repo: " + "; ".join(errors))
     record(
         dest, size=size, cond=cond, run=run, starter_commit=commit, created=now(),
-        suite_commit=suite.SUITE_COMMIT, claude_version=claude_version(),
+        suite_commit=TASKS[size]["suite_commit"], claude_version=claude_version(),
         model=MODELS["agents"], condition=CONDITIONS[cond],
     )  # fmt: skip
     plan_mod.dump_plan(plan, paths.obs_dir(dest) / "plan.yaml")
@@ -226,7 +239,7 @@ def now() -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("action", choices=["plan", "freeze", "run", "integrate"])
-    ap.add_argument("--size", required=True, choices=sorted(suite.SCOPES))
+    ap.add_argument("--size", required=True, choices=sorted(TASKS))
     ap.add_argument("--cond", choices=sorted(CONDITIONS))
     ap.add_argument("--run", type=int, default=1)
     ap.add_argument("--out", type=Path, default=OUT)

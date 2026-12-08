@@ -1,9 +1,11 @@
-"""Score a checkout of the validator against the hidden suite.
+"""Score a checkout against the hidden suite for its size.
 
-    uv run python eval/grade.py CHECKOUT --size small [--suite DIR] [--json OUT]
+    uv run python eval/grade.py CHECKOUT --size small|big [--suite DIR] [--json OUT]
 
-The score is the share of the size's tests passed (eval/suite.py says which tests).
-The checkout's code runs in a separate, isolated Python process (eval/runner.py).
+small: the JSON Schema validator, graded by JSON-Schema-Test-Suite (eval/suite.py).
+big: the jq clone, graded by jq's own tests (eval/jqsuite.py).
+The score is the share of the size's tests passed. The checkout's code runs in a
+separate, isolated Python process (eval/runner.py, eval/runner_jq.py).
 """
 
 from __future__ import annotations
@@ -19,17 +21,28 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import jqsuite  # noqa: E402
 import suite  # noqa: E402
 
-RUNNER = HERE / "runner.py"
-TOTAL_TIMEOUT = 600
+RUNNERS = {"small": HERE / "runner.py", "big": HERE / "runner_jq.py"}
+SIZES = sorted(RUNNERS)
+TOTAL_TIMEOUT = 1200
+SuiteErrors = (suite.SuiteError, jqsuite.SuiteError)
+
+
+def load(size: str, suite_path: Path | None, pin: bool) -> tuple[list[dict], str | None]:
+    """The size's tests and the suite commit (None when the pin is not checked)."""
+    if size == "big":
+        path = jqsuite.jq_dir(suite_path)
+        return jqsuite.load_cases(path), jqsuite.check_pin(path) if pin else None
+    path = suite.suite_dir(suite_path)
+    commit = suite.check_pin(path) if pin else None
+    return suite.load_cases(size, path), commit
 
 
 def grade(checkout: Path, size: str, suite_path: Path | None = None, pin: bool = True) -> dict:
-    path = suite.suite_dir(suite_path)
-    commit = suite.check_pin(path) if pin else None
-    tests = suite.load_cases(size, path)
-    results, error = run_tests(Path(checkout), tests)
+    tests, commit = load(size, suite_path, pin)
+    results, error = run_tests(Path(checkout), tests, RUNNERS.get(size, RUNNERS["small"]))
     by_file: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for t, ok in zip(tests, results, strict=True):
         by_file[t["file"]][0] += ok
@@ -46,13 +59,15 @@ def grade(checkout: Path, size: str, suite_path: Path | None = None, pin: bool =
     }
 
 
-def run_tests(checkout: Path, tests: list[dict]) -> tuple[list[bool], str | None]:
+def run_tests(
+    checkout: Path, tests: list[dict], runner: Path = RUNNERS["small"]
+) -> tuple[list[bool], str | None]:
     """Run the tests in a fresh `python -I`. Returns (passed per test, error or None)."""
     with tempfile.TemporaryDirectory(prefix="obs-grade-") as tmp:
         cases = Path(tmp) / "cases.json"
         out = Path(tmp) / "results.json"
         cases.write_text(json.dumps(tests))
-        cmd = [sys.executable, "-I", str(RUNNER), str(checkout.resolve()), str(cases), str(out)]
+        cmd = [sys.executable, "-I", str(runner), str(checkout.resolve()), str(cases), str(out)]
         error = None
         try:
             proc = subprocess.run(
@@ -78,13 +93,13 @@ def run_tests(checkout: Path, tests: list[dict]) -> tuple[list[bool], str | None
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkout", type=Path)
-    ap.add_argument("--size", required=True, choices=sorted(suite.SCOPES))
+    ap.add_argument("--size", required=True, choices=SIZES)
     ap.add_argument("--suite", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="Also write the result here.")
     args = ap.parse_args(argv)
     try:
         result = grade(args.checkout, args.size, args.suite)
-    except suite.SuiteError as e:
+    except SuiteErrors as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     for name, (p, t) in sorted(result["by_file"].items()):

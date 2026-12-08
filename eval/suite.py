@@ -31,7 +31,7 @@ SMALL = [
 ]  # fmt: skip
 
 # Each size: the suite files it grades and the keywords its schemas may use.
-# The big size is chosen from the small run's context growth (eval/PROTOCOL.md).
+# The big size is a different task, graded by eval/jqsuite.py.
 SCOPES: dict[str, dict[str, list[str]]] = {
     "small": {
         "files": [

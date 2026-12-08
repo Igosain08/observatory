@@ -702,12 +702,16 @@ The rules for the runs are in `eval/PROTOCOL.md`.
 
 Done when: the eval tests pass; PROTOCOL.md was committed before the first run;
 both small runs are graded and reported with time, score, tokens, interventions
-and peak context per agent; and the big run's scope and predicted peak context,
+and peak context per agent; and the big run's task and predicted peak context,
 chosen from the small run's context growth, are committed to PROTOCOL.md.
+
+(After the small run: the JSON Schema task proved far too small to reach the
+target context, so the big run is a jq clone graded by jq's own tests, with its
+own starter, examples and grader. See eval/PROTOCOL.md.)
 
 ### M8. Comparison: big run and page section
 
-The big run (A, then C) at the scope committed in M7, with no re-sizing
+The big run (A, then C) on the jq task committed in M7, with no re-sizing
 afterwards. Then a "Does it help?" section on the Pages site: the pre-registered
 hypotheses, what happened, a score-over-time chart, the limits of the evidence,
 and links to the raw data on GitHub.
