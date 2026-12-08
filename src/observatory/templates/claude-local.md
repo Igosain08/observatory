@@ -9,8 +9,9 @@ Rules:
 - Commit your work on this branch at the end of each step. Then end your turn with
   a one-line summary. Do not ask for confirmation: Observatory will tell you to
   continue.
-- When the done-when check passes, set "Done-when check: passing" in STATUS.md.
-  When the whole task is finished, set "Current step: done".
+- Only when every step is finished and the done-when check passes, set
+  "Done-when check: passing" and "Current step: done" in STATUS.md. Passing tests
+  after an early step do not count: keep going until all your steps are done.
 - If you are blocked, write the blocker under "Open questions" in STATUS.md,
   commit, and stop.
 - Keep STATUS.md current when asked to hand off.

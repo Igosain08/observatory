@@ -140,8 +140,8 @@ def test_launch_creates_worktrees_and_files(repo, fake_tmux):
         assert local.startswith(f'# You are agent "{t["name"]}" in an Observatory session')
         assert "@.work/BRIEF.md\n@.work/STATUS.md" in local
         assert "Do not ask for confirmation: Observatory will tell you to" in local
-        assert 'set "Done-when check: passing" in STATUS.md' in local
-        assert 'set "Current step: done"' in local
+        assert "Only when every step is finished and the done-when check passes" in local
+        assert '"Done-when check: passing" and "Current step: done" in STATUS.md' in local
         assert 'write the blocker under "Open questions" in STATUS.md,\n  commit, and stop' in local
         assert "Done-when check: not passing yet" in status
         settings = json.loads((wt / ".claude" / "settings.local.json").read_text())
