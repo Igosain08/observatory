@@ -243,6 +243,8 @@ One JSON object per line, appended with a single `write()` call:
 
 `relay_done` is written at the first known `ctx_tokens` after the resume, since
 the token count is unknown until the fresh session's first response.
+`waiting` (with `kind`) is written when an agent starts waiting on a permission
+prompt or a dialog (added in M7, so the comparison can count interventions).
 
 ## 4. Commands
 

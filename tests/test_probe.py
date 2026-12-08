@@ -234,6 +234,9 @@ def test_notification_sets_waiting(env, capsys, home, kind):
     hook(env, capsys, "prompt", {"prompt": "go"})
     hook(env, capsys, "notification", {"notification_type": kind})
     assert state(home)["state"] == "waiting"
+    hook(env, capsys, "notification", {"notification_type": kind})  # still the same wait
+    (ev,) = st.read_events(str(home))
+    assert ev["event"] == "waiting" and ev["kind"] == kind
 
 
 def test_idle_prompt_turns_busy_into_idle(env, capsys, home):

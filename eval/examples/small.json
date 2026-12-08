@@ -1,0 +1,267 @@
+[
+  {
+    "description": "type string",
+    "schema": {
+      "type": "string"
+    },
+    "tests": [
+      {
+        "description": "a word",
+        "data": "owl",
+        "valid": true
+      },
+      {
+        "description": "a number",
+        "data": 3,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "type integer or null",
+    "schema": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tests": [
+      {
+        "description": "whole float counts as integer",
+        "data": 4.0,
+        "valid": true
+      },
+      {
+        "description": "null",
+        "data": null,
+        "valid": true
+      },
+      {
+        "description": "boolean is not an integer",
+        "data": true,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "enum of mixed values",
+    "schema": {
+      "enum": [
+        0,
+        "zero",
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    "tests": [
+      {
+        "description": "listed array",
+        "data": [
+          1,
+          2
+        ],
+        "valid": true
+      },
+      {
+        "description": "false is not 0",
+        "data": false,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "const object",
+    "schema": {
+      "const": {
+        "a": 1
+      }
+    },
+    "tests": [
+      {
+        "description": "same object",
+        "data": {
+          "a": 1.0
+        },
+        "valid": true
+      },
+      {
+        "description": "extra key",
+        "data": {
+          "a": 1,
+          "b": 2
+        },
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "range with exclusive maximum",
+    "schema": {
+      "minimum": 2,
+      "exclusiveMaximum": 5
+    },
+    "tests": [
+      {
+        "description": "lower bound is valid",
+        "data": 2,
+        "valid": true
+      },
+      {
+        "description": "upper bound is invalid",
+        "data": 5,
+        "valid": false
+      },
+      {
+        "description": "non-numbers are ignored",
+        "data": "9",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "multipleOf a fraction",
+    "schema": {
+      "multipleOf": 0.5
+    },
+    "tests": [
+      {
+        "description": "2.5",
+        "data": 2.5,
+        "valid": true
+      },
+      {
+        "description": "2.3",
+        "data": 2.3,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "string length",
+    "schema": {
+      "minLength": 2,
+      "maxLength": 3
+    },
+    "tests": [
+      {
+        "description": "two characters",
+        "data": "ab",
+        "valid": true
+      },
+      {
+        "description": "one emoji is one character",
+        "data": "😀",
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "pattern is not anchored",
+    "schema": {
+      "pattern": "b+"
+    },
+    "tests": [
+      {
+        "description": "contains b",
+        "data": "abc",
+        "valid": true
+      },
+      {
+        "description": "no b",
+        "data": "xyz",
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "array size and uniqueness",
+    "schema": {
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "tests": [
+      {
+        "description": "distinct items",
+        "data": [
+          1,
+          "1",
+          true
+        ],
+        "valid": true
+      },
+      {
+        "description": "1 and 1.0 are equal",
+        "data": [
+          1,
+          1.0
+        ],
+        "valid": false
+      },
+      {
+        "description": "empty",
+        "data": [],
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "object size and required",
+    "schema": {
+      "required": [
+        "id"
+      ],
+      "maxProperties": 2
+    },
+    "tests": [
+      {
+        "description": "has id",
+        "data": {
+          "id": 7
+        },
+        "valid": true
+      },
+      {
+        "description": "missing id",
+        "data": {
+          "name": "x"
+        },
+        "valid": false
+      },
+      {
+        "description": "not an object",
+        "data": [
+          "id"
+        ],
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "false schema",
+    "schema": false,
+    "tests": [
+      {
+        "description": "anything is invalid",
+        "data": {},
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "unknown keywords are ignored",
+    "schema": {
+      "frobnicate": 3,
+      "type": "number"
+    },
+    "tests": [
+      {
+        "description": "a number",
+        "data": 1.5,
+        "valid": true
+      }
+    ]
+  }
+]

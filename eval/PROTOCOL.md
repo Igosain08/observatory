@@ -1,0 +1,131 @@
+# Comparison protocol: Observatory vs one agent
+
+This file is written and committed before the first run. Anything changed after a
+run has started is listed under "Deviations" at the end, with the reason, and the
+git history shows when each line was written.
+
+## Question
+
+On the same goal, does Observatory with parallel agents (condition C) beat one
+Claude Code agent (condition A), and does the answer change between a small task
+and a bigger one?
+
+## Hypotheses and decision rule
+
+- **H1 (time):** C reaches A's final score in at most 70% of A's wall-clock time.
+- **H2 (quality):** C's final score is within 5 points of A's (or above it).
+- **H3 (cost):** C uses at most 2x A's tokens.
+- **H4 (size):** C's time advantage is absent or small on the small task and
+  larger on the big one.
+
+**Decision rule.** At a given size, "Observatory helps" only if H1 and H2 both
+hold. H3 is reported as the price, not as a pass or fail. There is one run per
+condition and size (a second big run is optional), so every result is a single
+observation: no averages, no claims of significance.
+
+## Task and grading
+
+- **Task:** build `jsonschema_lite.validate(instance, schema) -> bool`, a JSON
+  Schema draft 2020-12 validator in pure Python, standard library only. Each run
+  repo starts from `eval/starter/`, with the size's keyword list in README.md and
+  visible examples in `examples/cases.json` (written for this protocol, not taken
+  from the suite). The agents check their work with `python3 examples/run.py`.
+- **Hidden grader:** the official
+  [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)
+  at commit `e2a68a15cd490750fd6b95e604e4054d7d978d1f`, cloned to
+  `~/projects/JSON-Schema-Test-Suite`, outside every run repo. `eval/grade.py`
+  refuses any other commit.
+- **Which tests:** for a size, the files in `eval/suite.py`'s scope, the cases
+  compatible with 2020-12, without tags (format) or external schemas, and whose
+  schemas use only the size's keywords. **Score** = tests passed / tests in scope.
+- **Small scope:** `type`, `enum`, `const`, `boolean_schema`, numeric
+  (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`),
+  string (`minLength`, `maxLength`, `pattern`), arrays (`minItems`, `maxItems`,
+  `uniqueItems`), objects (`minProperties`, `maxProperties`, `required`):
+  **350 tests**.
+- **Floor:** a validator that always returns `true` scores **50.3%** on the small
+  scope. Scores are read against that, not against 0.
+- The grader runs the code in a separate `python -I` process; a test that raises,
+  returns a non-bool, or takes over 2 s fails.
+
+## Conditions
+
+| | A: one agent | C: Observatory |
+|---|---|---|
+| Plan | The frozen plan, merged into one task (`eval/setup.py solo`): the same parts, files and agreed interfaces, as steps in dependency order | The frozen plan as it is |
+| Agents | 1 | One per task of the plan |
+| Model | Sonnet (`obs launch --model sonnet`) | Sonnet |
+| Relay | Off (`--no-relay`); Claude Code's own auto-compact applies | On, default limits (`--min-growth 60k --soft 150k --hard 220k`) |
+| Continue prompts | On | On |
+
+The same everywhere:
+
+- **Frozen plan.** Opus plans each size once (`eval/setup.py plan`, then
+  `obs plan ... --model opus`). The operator reviews the table but may fix only
+  validation errors, which are recorded here. `eval/setup.py freeze` copies it to
+  `eval/plans/<size>.yaml` and refuses to replace it. The planner's cost counts
+  once, for both conditions, and is reported separately.
+- **Claude Code 2.1.304**, the Homebrew install, which does not auto-update.
+  Every run's transcripts record the version; `report.py` lists them, and a run
+  whose agents used any other version is marked as such. No `brew upgrade` until
+  the comparison is over.
+- **Permissions and tools:** the starter's `.claude/settings.json` allows editing,
+  `python3`, `git` and a few read-only commands, and denies web search, web fetch,
+  pip, curl, wget and reading the suite's folder. No MCP servers (Observatory's
+  default `--strict-mcp-config`).
+- **Never two runs at once:** they would share the account's rate limits. Order:
+  A, then C.
+
+## Procedure for one run
+
+1. `uv run python eval/setup.py run --size <size> --cond <A|C> --run 1` makes
+   `~/projects/obs-eval/<size>-<cond>1` from the starter (one commit on main) and
+   the frozen plan.
+2. Start it with the command `setup.py` prints:
+   `obs launch --model sonnet` (C) or `obs launch --model sonnet --no-relay` (A).
+   The run starts at the first `launched` event.
+3. **Operator rules.** Do not type into agent panes, except:
+   - A permission prompt: approve it if the command only works inside the run's
+     own worktree; otherwise deny it. Each wait is logged as a `waiting` event.
+   - "needs you" in the dashboard (a stall or a failed relay): type
+     `Continue with the next step in STATUS.md.` once, and nothing else.
+   - Every untagged prompt is logged (`continue_paused`) and counted as an
+     intervention.
+4. **Stop rule:** stop (`obs stop`) when the first of these happens:
+   - every agent's STATUS.md says `Current step: done`;
+   - no new commit on any task branch for 30 minutes;
+   - the time cap: 2 hours (small), 4 hours (big).
+5. **Integration, C only.** Run `obs merge-check`. If it passes, the merged result
+   is final. If it fails, run `uv run python eval/setup.py integrate --size <size>
+   --cond C --run 1`, which merges every task branch onto `obs/integration`
+   (conflict markers left in), and start one Sonnet session there with the prompt
+   it prints. Stop it after 25% of C's run time at most. Its commits, time and
+   tokens count for C.
+6. **Report:** `uv run python eval/report.py ~/projects/obs-eval/<size>-<cond>1`
+   writes `docs/eval/<size>/<cond>-1/` and rebuilds `docs/eval/results.md`.
+
+## Measurements
+
+| Metric | Definition |
+|---|---|
+| Wall-clock time | From the first `launched` event to the last scored commit (C: including integration) |
+| Final score | The score of the last point in the timeline: A's branch, or C's branches merged (or obs/integration) |
+| Time to 50/80/95% | The first commit whose state reaches that score. The state at a C commit is every branch's latest commit so far, merged in plan order; a branch that conflicts is left out |
+| Tokens and cost | Every API response in the run's transcripts (worktrees, subagents, sessions after `/clear` or compaction), counted once, at the prices in `eval/usage.py` |
+| Peak context | Per agent, the largest input (fresh + cache write + cache read) of one call |
+| Interventions | User prompts, permission waits, stalls and failed relays, from `events.jsonl` |
+| Relays and compactions | `relay_done` events (C); `compact_boundary` records in transcripts (A and C) |
+
+## Sizing the big run
+
+The big scope adds applicators and local references to the small one, chosen so
+that the single agent's context passes about 300k tokens and at least one C agent
+passes 150k (so a relay happens). It is set from the small run's measured context
+growth and written below **before** the big run starts. After the big run there is
+no re-sizing: if it misses the targets, that is reported as it is.
+
+*Big scope and its predicted peak context: not set yet (after the small run).*
+
+## Deviations
+
+None yet.

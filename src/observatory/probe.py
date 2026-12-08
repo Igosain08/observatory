@@ -238,6 +238,8 @@ def apply_hook(s: dict, event: str, payload: dict | None, at: str) -> list[dict]
     elif event == "notification":
         kind = p.get("notification_type")
         if kind in WAITING_TYPES:
+            if s["state"] != "waiting":
+                events.append({"event": "waiting", "kind": kind})
             _set_state(s, "waiting", at)
         elif kind == "idle_prompt" and s["state"] == "busy":
             _set_state(s, "idle", at)
