@@ -159,8 +159,8 @@ limits: `obs launch --soft 50k --hard 60k --min-growth 15k`. That is what the
 | Command | What it does |
 |---|---|
 | `obs plan GOAL` | Split `GOAL` into tasks and write `.obs/plan.yaml`. Options: `--agents/-n` (max tasks, 1–8, default 3), `--base`, `--test`, `--model` |
-| `obs launch` | Create the worktrees and agent files, then open the tmux session. Options: the relay limits below, `--model`, `--keep-mcp` |
-| `obs watch` | The dashboard and relay loop (started by `obs launch` in the bottom pane). `--no-relay` shows the dashboard only |
+| `obs launch` | Create the worktrees and agent files, then open the tmux session. Options: the relay limits below, `--model`, `--keep-mcp`, `--no-relay`, `--no-continue` |
+| `obs watch` | The dashboard and relay loop (started by `obs launch` in the bottom pane). `--no-relay` turns off relays, `--no-continue` turns off continue prompts |
 | `obs relay AGENT` | Force a relay for `AGENT` at its next idle |
 | `obs stop` | Kill the tmux session. Worktrees and branches stay |
 | `obs clean` | Remove the agent worktrees (refuses while the session runs). `--force` removes them even with uncommitted changes. Branches stay |

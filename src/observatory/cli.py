@@ -135,6 +135,12 @@ REPEAT_READS = typer.Option(
 REPEAT_FAILS = typer.Option(
     D["repeat_fails"], help="Failures of one command that count as a loop past --soft."
 )
+NO_RELAY = typer.Option(
+    False, "--no-relay", help="No relays from the policy. `obs relay` still works."
+)
+NO_CONTINUE = typer.Option(
+    False, "--no-continue", help="No continue prompts to idle agents with steps left."
+)
 
 
 @app.command()
@@ -148,6 +154,8 @@ def launch(
     model: str = typer.Option(
         None, "--model", help="Model for every agent, e.g. sonnet. Default: your claude default."
     ),
+    no_relay: bool = NO_RELAY,
+    no_continue: bool = NO_CONTINUE,
 ) -> None:
     """Create worktrees and agent files from .obs/plan.yaml and open the tmux session."""
     root = _root()
@@ -156,10 +164,11 @@ def launch(
         repeat_reads=repeat_reads, repeat_fails=repeat_fails,
     )
     size = shutil.get_terminal_size((200, 50))
+    flags = ["--no-relay"] * no_relay + ["--no-continue"] * no_continue
     try:
         record = launch_mod.launch(
             root, limits, keep_mcp=keep_mcp, size=(size.columns, size.lines), model=model,
-            say=lambda m: console.print(m, markup=False, highlight=False),
+            say=lambda m: console.print(m, markup=False, highlight=False), watch_flags=flags,
         )
     except launch_mod.LaunchError as e:
         console.print(f"[red]error:[/] {e}", markup=True, highlight=False)
@@ -180,7 +189,8 @@ def watch(
     hard: str = HARD,
     repeat_reads: str = REPEAT_READS,
     repeat_fails: str = REPEAT_FAILS,
-    no_relay: bool = typer.Option(False, "--no-relay", help="Show the dashboard only."),
+    no_relay: bool = NO_RELAY,
+    no_continue: bool = NO_CONTINUE,
 ) -> None:
     """Dashboard and relay loop. Runs in the bottom pane."""
     root = _root()
@@ -189,7 +199,7 @@ def watch(
         repeat_reads=repeat_reads, repeat_fails=repeat_fails,
     )
     try:
-        watch_mod.run(root, limits, relay_on=not no_relay)
+        watch_mod.run(root, limits, relay_on=not no_relay, continue_on=not no_continue)
     except plan_mod.PlanError as e:
         console.print(f"[red]error:[/] {e}")
         raise typer.Exit(1) from None

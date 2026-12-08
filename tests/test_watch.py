@@ -194,6 +194,31 @@ def test_step_with_relay_off(repo, monkeypatch):
     assert "relay off" in text(w.view(NOW))
 
 
+def test_step_with_continue_off(repo, monkeypatch):
+    sent = []
+    w = make_watch(repo, monkeypatch, sent)
+    w.continue_on = False
+    state.update_state(
+        str(w.home), "store",
+        lambda s: s.update(state="idle", state_at=iso(NOW - 10), ctx_tokens=45_000,
+                           tokens_base=40_000, last_prompt_at=iso(NOW - 20),
+                           last_prompt_tag="start"),
+    )  # fmt: skip
+    w.relay.clock = lambda: NOW
+    w.step(NOW)
+    assert sent == []
+    assert "relay on · continue off" in text(w.view(NOW))
+    w.continue_on = True
+    w.step(NOW)
+    assert sent and sent[-1][1].startswith("[obs-relay ")
+
+
+def test_launch_passes_switches_to_watch(tmp_path):
+    cmd = launch.watch_command(tmp_path, LIMITS, ["--no-relay"])
+    assert cmd.endswith("--repeat-fails 3 --no-relay")
+    assert "--no-relay" not in launch.watch_command(tmp_path, LIMITS)
+
+
 # obs relay
 
 

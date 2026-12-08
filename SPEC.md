@@ -250,8 +250,8 @@ the token count is unknown until the fresh session's first response.
 |---|---|
 | `obs doctor` | Checks git, tmux, claude and their versions, and runs the Milestone 0 probes |
 | `obs plan "<goal>" [--agents N] [--base BRANCH] [--test CMD] [--model M]` | Proposes a plan and writes `.obs/plan.yaml` |
-| `obs launch [LIMITS] [--keep-mcp] [--model M]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
-| `obs watch [LIMITS] [--no-relay]` | Dashboard and relay loop. Runs in the bottom pane |
+| `obs launch [LIMITS] [--keep-mcp] [--model M] [--no-relay] [--no-continue]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
+| `obs watch [LIMITS] [--no-relay] [--no-continue]` | Dashboard and relay loop. Runs in the bottom pane |
 | `obs relay <agent>` | Forces a relay for one agent now |
 | `obs merge-check [--keep]` | Merges all task branches in a scratch worktree and runs the tests |
 | `obs stop` | Kills the tmux session. Worktrees and branches stay |
@@ -260,7 +260,8 @@ the token count is unknown until the fresh session's first response.
 
 `LIMITS` are the relay policy's numbers from section 8, with these defaults:
 `--min-growth 60k --soft 150k --hard 220k --repeat-reads 3 --repeat-fails 3`.
-Token values accept a `k` suffix. `obs launch` passes its limits on to `obs watch`.
+Token values accept a `k` suffix. `obs launch` passes its limits, `--no-relay` and
+`--no-continue` on to `obs watch`.
 `--model` is passed to `claude --model` (the planner's `claude -p` for `obs plan`,
 every agent for `obs launch`); without it, claude's default model is used.
 
@@ -541,7 +542,10 @@ Safety rules:
 - A prompt without the relay's tag means the user typed. If `last_prompt_at` is
   newer than the relay's start and `last_prompt_tag` is not the relay's id, abort
   the relay, log it, and return to `none`.
-- `--no-relay` turns the relay off and leaves the dashboard.
+- `--no-relay` turns off relays from the policy; continue prompts and `obs relay`
+  still work. `--no-continue` turns off continue prompts; relays still work. With
+  both, `obs watch` is the dashboard only. (Until M7 `--no-relay` also stopped
+  continue prompts, which made a fair one-agent baseline impossible.)
 
 ## 9. Dashboard
 
@@ -671,6 +675,43 @@ conflict is reported with its file and the remaining branches still merge.
 
 Done when: the Pages URL loads with screenshots, and `submission.txt` has
 `option: ade`, `repo:` and `page:` lines.
+
+### M7. Comparison: tooling and small run
+
+Does Observatory beat one agent on the same goal? The task is a JSON Schema
+(draft 2020-12) validator, graded by the official JSON-Schema-Test-Suite, which
+is cloned outside every repo at a pinned commit and never shown to the agents.
+The rules for the runs are in `eval/PROTOCOL.md`.
+
+- The `--no-relay` / `--no-continue` split above.
+- `eval/` (standard library only, tested on fixture data, no API calls):
+  `setup.py` makes a fresh run repo from `eval/starter/` and a frozen plan;
+  `grade.py` scores a checkout against the hidden suite for a size's scope;
+  `usage.py` sums tokens from the run's transcripts, every session included;
+  `timeline.py` scores every commit (for C, each branch's last commit before t,
+  merged); `report.py` writes the results table and CSV.
+- `eval/starter/`: the validator stub, about 10 visible example cases and a
+  tiny runner, and a scope README per size.
+- `eval/PROTOCOL.md`: hypotheses, decision rule, conditions, operator rules,
+  stop rule and integration rule. Committed before the first run.
+- The small run: condition A (one Sonnet agent, the frozen Opus plan merged into
+  one task, `--no-relay`) and condition C (three Sonnet agents, the same plan,
+  default limits), one run each, graded and reported.
+
+Done when: the eval tests pass; PROTOCOL.md was committed before the first run;
+both small runs are graded and reported with time, score, tokens, interventions
+and peak context per agent; and the big run's scope and predicted peak context,
+chosen from the small run's context growth, are committed to PROTOCOL.md.
+
+### M8. Comparison: big run and page section
+
+The big run (A, then C) at the scope committed in M7, with no re-sizing
+afterwards. Then a "Does it help?" section on the Pages site: the pre-registered
+hypotheses, what happened, a score-over-time chart, the limits of the evidence,
+and links to the raw data on GitHub.
+
+Done when: the big run is graded and reported in `docs/eval/`, and the section
+is live on Pages.
 
 ### Stretch, only after M6
 

@@ -224,6 +224,7 @@ class Watch:
     root: Path
     limits: dict[str, int]
     relay_on: bool = True
+    continue_on: bool = True
     pending_r: bool = False
     message: str = ""
     commits: dict[str, int | None] = field(default_factory=dict)
@@ -236,10 +237,12 @@ class Watch:
         self.relay = Relay(
             str(self.home), self.agents, self.limits, send=send_to_pane,
             head=lambda b: branch_head(self.root, b),
+            relay_on=self.relay_on, continue_on=self.continue_on,
         )  # fmt: skip
 
     def step(self, now: float) -> None:
-        if self.relay_on:
+        self.relay.relay_on, self.relay.continue_on = self.relay_on, self.continue_on
+        if self.relay_on or self.continue_on:
             for name in self.names:
                 try:
                     self.relay.tick(name)
@@ -262,7 +265,8 @@ class Watch:
             footer = f"relay which agent? 1-{len(self.names)} (other key cancels)"
         else:
             relay = "relay on" if self.relay_on else "relay off"
-            footer = f"{relay} · q quit · r<n> force a relay"
+            cont = "continue on" if self.continue_on else "continue off"
+            footer = f"{relay} · {cont} · q quit · r<n> force a relay"
         if self.message:
             footer += f" · {self.message}"
         return render(rows, events, self.limits, now, footer)
@@ -287,10 +291,12 @@ class Watch:
         return True
 
 
-def run(root: Path, limits: dict[str, int], relay_on: bool = True) -> None:
+def run(
+    root: Path, limits: dict[str, int], relay_on: bool = True, continue_on: bool = True
+) -> None:
     from rich.live import Live
 
-    w = Watch(root, limits, relay_on=relay_on)
+    w = Watch(root, limits, relay_on=relay_on, continue_on=continue_on)
     write_limits(w.home, limits, os.getpid())
     try:
         with keys() as read, Live(w.view(time.time()), auto_refresh=False) as live:

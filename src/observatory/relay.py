@@ -225,6 +225,8 @@ class Relay:
     send: Callable[[str, str], None]  # (pane, text): type text and press Enter
     head: Callable[[str], str | None]  # branch -> commit id
     clock: Callable[[], float] = time.time
+    relay_on: bool = True  # --no-relay: no relays from the policy (`obs relay` still works)
+    continue_on: bool = True  # --no-continue: no continue prompts
     mem: dict[str, _Memory] = field(default_factory=dict)
 
     def tick(self, name: str) -> str:
@@ -318,11 +320,13 @@ class Relay:
         m = self.mem[info.name]
         last = ts(r.get("last"))
         cooling = (last is not None and now - last <= COOLDOWN) or now < m.cooldown_until
-        if force or not cooling:  # the cooldown holds back relays, not continue prompts
+        # The cooldown holds back relays, not continue prompts.
+        if force or (self.relay_on and not cooling):
             reason = decide(s, self.limits, m.commit, is_last_step(info.worktree), force)
             if reason is not None:
                 return self._start(info, s, now, reason)
-        self._maybe_continue(info, s, now)
+        if self.continue_on:
+            self._maybe_continue(info, s, now)
 
     def _maybe_continue(self, info: AgentInfo, s: dict, now: float) -> None:
         """Type a continue prompt into an idle agent that has more steps to do."""

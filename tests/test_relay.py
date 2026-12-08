@@ -605,6 +605,35 @@ def test_relay_comes_before_continue(h):
     assert "Context is filling up" in h.sent[0][1] and h.events("continue") == []
 
 
+def test_no_relay_still_continues(h):
+    """--no-relay: past the hard limit the agent gets a continue prompt, not a relay."""
+    h.relay.relay_on = False
+    h.start()
+    h.turn(250_000)
+    assert h.tick() == "none"
+    assert h.events("relay_start") == []
+    assert h.sent[-1][1] == continue_prompt(h.s["relay"]["nudge_id"])
+
+
+def test_no_relay_still_obeys_obs_relay(h):
+    h.relay.relay_on = False
+    h.start()
+    h.turn(45_000)
+    request_relay(h.home, "a")
+    assert h.tick() == "handoff"
+    assert h.events("relay_start")[0]["reason"] == "forced"
+
+
+def test_no_continue_still_relays(h):
+    h.relay.continue_on = False
+    h.start()
+    h.turn(45_000)
+    assert h.tick() == "none" and h.sent == []
+    h.turn(61_000)
+    assert h.tick() == "handoff"
+    assert h.events("continue") == []
+
+
 def test_continue_gap(h):
     h.start()
     h.turn(45_000)

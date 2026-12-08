@@ -292,8 +292,9 @@ def agent_command(
     )
 
 
-def watch_command(root: Path, limits: dict[str, int]) -> str:
-    return f"cd {shlex.quote(str(root))} && {shlex.join(['obs', 'watch', *limits_args(limits)])}"
+def watch_command(root: Path, limits: dict[str, int], flags: list[str] | None = None) -> str:
+    args = ["obs", "watch", *limits_args(limits), *(flags or [])]
+    return f"cd {shlex.quote(str(root))} && {shlex.join(args)}"
 
 
 @dataclass
@@ -312,6 +313,7 @@ def open_tmux(
     keep_mcp: bool,
     size: tuple[int, int],
     model: str | None = None,
+    watch_flags: list[str] | None = None,
 ) -> dict:
     """One tiled pane per agent and a full-width watch pane at the bottom."""
     width, height = size
@@ -329,7 +331,7 @@ def open_tmux(
     tmux.set_pane_title(watch, "obs watch")
     for a in agents:
         tmux.send_keys(panes[a.name], agent_command(a.worktree, a.name, home, keep_mcp, model))
-    tmux.send_keys(watch, watch_command(root, limits))
+    tmux.send_keys(watch, watch_command(root, limits, watch_flags))
     return {"session": session, "agents": panes, "watch": watch}
 
 
@@ -343,6 +345,7 @@ def launch(
     size: tuple[int, int] = (200, 50),
     say: Callable[[str], None] = print,
     model: str | None = None,
+    watch_flags: list[str] | None = None,
 ) -> dict:
     """Create worktrees and agent files, open tmux. Returns the panes record."""
     plan, warnings = load_checked_plan(root)
@@ -370,7 +373,9 @@ def launch(
     for a in agents:
         state.update_state(str(home), a.name, lambda s, n=a.name: _reset(s, n))
     try:
-        record = open_tmux(session, root, agents, home, limits, keep_mcp, size, model)
+        record = open_tmux(
+            session, root, agents, home, limits, keep_mcp, size, model, watch_flags
+        )
     except tmux.TmuxError as e:
         raise LaunchError(str(e)) from None
     (home / PANES_FILE).write_text(json.dumps(record, indent=1) + "\n")
