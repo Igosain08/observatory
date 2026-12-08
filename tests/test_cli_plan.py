@@ -79,7 +79,8 @@ def test_obs_plan_planner_failure(monkeypatch, repo):
 def test_obs_plan_outside_repo(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(cli.app, ["plan", "g"])
-    assert result.exit_code == 1 and "not inside a git repo" in result.output
+    # Rich may wrap the message when the temp path is long (as on Linux CI).
+    assert result.exit_code == 1 and "not inside a git repo" in " ".join(result.output.split())
 
 
 def test_obs_plan_detached_head(monkeypatch, repo):
