@@ -198,3 +198,33 @@ Hook order around an approved permission prompt:
 ```
 
 Captured payloads are in `tests/payloads/m1_*.json`.
+
+## M3 checks (2026-12-07, Claude Code 2.1.304)
+
+Two agents started by `obs launch` on the demo repo, each in its own worktree
+(`~/projects/obs-demo-obs-<name>`), with `--strict-mcp-config`.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Does `claude --strict-mcp-config` start with no MCP servers, with the status line and all six hooks still working? | **The user's servers do not load; built-in ones do.** `/mcp` in an agent listed only "Built-in MCPs (always available)": `claude-in-chrome` (on, 22 tools) and `computer-use` (off). The user's stdio `memory` server and all claude.ai connectors were absent, and no MCP child process ran under either agent's `claude`. The status line (`store · ctx 40k 4%`) and the hooks (`state` busy/idle, `session_id`, tokens) worked, as in M1. |
+
+Also seen:
+
+- **Workspace trust dialog.** A session started in a folder Claude Code has not
+  seen stops at "Is this a project you created or one you trust?" before the first
+  prompt runs, with "No, exit" selected. Accepting it in a linked worktree records
+  `projects["<main repo root>"].hasTrustDialogAccepted = true` in `~/.claude.json`
+  (`$CLAUDE_CONFIG_DIR/.claude.json` if set): trust is keyed by the **main repo
+  root**, not the worktree path, so one entry covers every agent. `obs launch` now
+  sets that field before starting the agents (undocumented field). Checked: with
+  the entry set to `false`, `obs launch` set it back and both agents started with
+  no dialog.
+- `/mcp` typed into an agent did not fire `UserPromptSubmit` (`last_prompt_at`
+  unchanged). Slash commands that open a dialog are not prompts.
+- A fresh agent session started at about 40k tokens, as in M0.
+- The agents ran Claude Code **2.1.304** (Homebrew, "Update available"), while
+  `claude` in a non-tmux shell here is 2.1.339: the tmux login shell finds a
+  different `claude` on its PATH. M1 was checked on 2.1.339.
+- `.claude/settings.local.json` may already be ignored by the user's global
+  gitignore (here `**/.claude/settings.local.json`); `obs launch` then skips its
+  exclude line.

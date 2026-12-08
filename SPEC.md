@@ -83,6 +83,9 @@ Checked against the Claude Code docs on 2026-12-07. Re-check each in Milestone 0
 - After `/clear`, launch-time instruction files are read again, so a fresh session
   in the same worktree reloads the agent's brief and status.
 - `claude "<prompt>"` starts an interactive session with a first prompt.
+- A session in a repo Claude Code does not trust yet first shows a "trust this
+  folder" dialog. Trust is stored as `projects."<main repo root>".hasTrustDialogAccepted`
+  in `~/.claude.json` (undocumented; seen in M3) and covers linked worktrees too.
 
 ### Background sessions (not used)
 
@@ -345,6 +348,10 @@ For each task, in plan order:
    }
    ```
 
+Then mark the main repo root as trusted in `~/.claude.json` (or
+`$CLAUDE_CONFIG_DIR/.claude.json`) if it is not already, so the agents do not stop
+at the trust dialog. Write the file atomically; running sessions also rewrite it.
+
 Then open tmux:
 
 - `tmux new-session -d -s obs-<repo>` with one pane per agent and a bottom pane.
@@ -360,7 +367,9 @@ into the right pane.
 To confirm in M3:
 
 1. `claude --strict-mcp-config` starts a session with no MCP servers, and the status
-   line and all six hooks still work in it.
+   line and all six hooks still work in it. **Answered:** the user's and claude.ai
+   servers do not load, built-in ones (`claude-in-chrome`) still do; status line and
+   hooks work. See `docs/platform-notes.md`.
 
 ## 7. obs-probe
 

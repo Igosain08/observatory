@@ -66,3 +66,31 @@ def add_excludes(root: Path, patterns: list[str]) -> list[str]:
             text += "\n"
         path.write_text(text + "".join(f"{p}\n" for p in added))
     return added
+
+
+def worktree_path(root: Path, name: str) -> Path:
+    """Where agent `name`'s worktree lives: a sibling of the repo, <repo>-obs-<name>."""
+    return root.parent / f"{root.name}-obs-{name}"
+
+
+def session_name(root: Path) -> str:
+    """The tmux session for this repo. tmux does not allow '.' or ':' in names."""
+    return "obs-" + root.name.replace(".", "-").replace(":", "-")
+
+
+def is_ignored(root: Path, rel: str) -> bool:
+    return git(["check-ignore", "-q", "--no-index", rel], root, check=False).returncode == 0
+
+
+def list_worktrees(root: Path) -> list[dict]:
+    """Linked and main worktrees from `git worktree list --porcelain`."""
+    out = git(["worktree", "list", "--porcelain"], root).stdout
+    trees: list[dict] = []
+    for block in out.strip().split("\n\n"):
+        wt: dict = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(" ")
+            wt[key] = value or True
+        if "worktree" in wt:
+            trees.append(wt)
+    return trees

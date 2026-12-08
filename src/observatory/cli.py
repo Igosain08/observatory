@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import shutil
+import sys
+import time
 from pathlib import Path
 
 import typer
@@ -10,7 +12,8 @@ from rich.console import Console
 from rich.table import Table
 
 from observatory import doctor as doctor_mod
-from observatory import paths
+from observatory import launch as launch_mod
+from observatory import paths, tmux
 from observatory import plan as plan_mod
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -94,6 +97,123 @@ def plan(
         console.print(f"\nWrote {rel} with {len(errors)} error(s). Fix it, then run `obs launch`.")
         raise typer.Exit(1)
     console.print(f"\nWrote {rel}. Edit it if needed, then run `obs launch`.")
+
+
+def _root() -> Path:
+    try:
+        return paths.repo_root()
+    except paths.NotARepo as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+
+
+def _limits(**raw: str) -> dict[str, int]:
+    try:
+        return launch_mod.parse_limits(raw)
+    except ValueError as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+
+
+D = launch_mod.LIMIT_DEFAULTS
+MIN_GROWTH = typer.Option(
+    D["min_growth"], help="Minimum token growth since the last restart before any relay."
+)
+SOFT = typer.Option(D["soft"], help="Past this many tokens, relay after a commit or a loop.")
+HARD = typer.Option(D["hard"], help="Past this many tokens, relay at the next idle.")
+REPEAT_READS = typer.Option(
+    D["repeat_reads"], help="Reads of one file that count as a loop past --soft."
+)
+REPEAT_FAILS = typer.Option(
+    D["repeat_fails"], help="Failures of one command that count as a loop past --soft."
+)
+
+
+@app.command()
+def launch(
+    min_growth: str = MIN_GROWTH,
+    soft: str = SOFT,
+    hard: str = HARD,
+    repeat_reads: str = REPEAT_READS,
+    repeat_fails: str = REPEAT_FAILS,
+    keep_mcp: bool = typer.Option(False, "--keep-mcp", help="Let agents load your MCP servers."),
+) -> None:
+    """Create worktrees and agent files from .obs/plan.yaml and open the tmux session."""
+    root = _root()
+    limits = _limits(
+        min_growth=min_growth, soft=soft, hard=hard,
+        repeat_reads=repeat_reads, repeat_fails=repeat_fails,
+    )
+    size = shutil.get_terminal_size((200, 50))
+    try:
+        record = launch_mod.launch(
+            root, limits, keep_mcp=keep_mcp, size=(size.columns, size.lines),
+            say=lambda m: console.print(m, markup=False, highlight=False),
+        )
+    except launch_mod.LaunchError as e:
+        console.print(f"[red]error:[/] {e}", markup=True, highlight=False)
+        raise typer.Exit(1) from None
+    session = record["session"]
+    for name, pane in record["agents"].items():
+        console.print(f"{name}: pane {pane}, {paths.worktree_path(root, name)}", markup=False)
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        tmux.attach(session)
+    else:
+        console.print(f"Started tmux session {session}. Attach with: tmux attach -t {session}")
+
+
+@app.command()
+def watch(
+    min_growth: str = MIN_GROWTH,
+    soft: str = SOFT,
+    hard: str = HARD,
+    repeat_reads: str = REPEAT_READS,
+    repeat_fails: str = REPEAT_FAILS,
+    no_relay: bool = typer.Option(False, "--no-relay", help="Show the dashboard only."),
+) -> None:
+    """Dashboard and relay loop. Runs in the bottom pane. (Placeholder until M4.)"""
+    limits = _limits(
+        min_growth=min_growth, soft=soft, hard=hard,
+        repeat_reads=repeat_reads, repeat_fails=repeat_fails,
+    )
+    shown = " ".join(launch_mod.limits_args(limits))
+    console.print(f"obs watch: limits {shown}{' (no relay)' if no_relay else ''}")
+    console.print("The dashboard and relay arrive in M4. Ctrl-C to quit.")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+
+
+@app.command()
+def stop() -> None:
+    """Kill the tmux session. Worktrees and branches stay."""
+    root = _root()
+    session = paths.session_name(root)
+    try:
+        killed = launch_mod.stop(root)
+    except tmux.TmuxError as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+    console.print(f"Stopped {session}." if killed else f"No tmux session {session} running.")
+
+
+@app.command()
+def clean(
+    force: bool = typer.Option(False, "--force", help="Remove even with uncommitted changes."),
+) -> None:
+    """Remove the agent worktrees. Branches stay."""
+    root = _root()
+    try:
+        removed = launch_mod.clean(root, force=force, say=console.print)
+    except launch_mod.LaunchError as e:
+        console.print(f"[red]error:[/] {e}", highlight=False)
+        raise typer.Exit(1) from None
+    for wt in removed:
+        console.print(f"Removed {wt}", markup=False)
+    if not removed:
+        console.print("No agent worktrees to remove.")
 
 
 # The planner `obs plan` uses. Tests replace it with a fake.
