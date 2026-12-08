@@ -30,6 +30,9 @@ M1 done. Next: M2 (splitter).
   nothing.
 - `hook post-tool` is registered for `PostToolUse` and `PostToolUseFailure` (SPEC 6).
 - Status line: `<name> · ctx 84k 9% · 150k/220k`, `ctx ?` when unknown.
+- Stale states after "No" (`waiting`) and Esc (`busy`) last until the user's next
+  prompt. Settled: the dashboard shows `needs you?` for an agent `busy` or `waiting`
+  with no hook call for 10 min (SPEC 9). The relay never acts on either state.
 
 ## Platform answers
 Detail and payloads: `docs/platform-notes.md`; M1 payloads in `tests/payloads/`.
@@ -48,10 +51,11 @@ Detail and payloads: `docs/platform-notes.md`; M1 payloads in `tests/payloads/`.
 - The user's default permission mode is auto; Shift+Tab once gives manual mode.
 
 ## Open questions
-- Stale states after "No" (`waiting`) and Esc (`busy`) last until the user's next
-  prompt. Both are safe for the relay (it never acts), and the user is at the pane
-  anyway. Only `busy` gets `stuck?` after 10 min. Option if needed: check the pane
-  with `tmux capture-pane` for an empty input box. Decide before M4.
+- None.
+
+## Future work
+- Detect stale `busy`/`waiting` sooner by checking the pane with `tmux capture-pane`
+  for an empty input box.
 
 ## Next step
 Build M2 (SPEC.md section 12).

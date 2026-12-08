@@ -494,7 +494,7 @@ Safety rules:
 | Column | Source |
 |---|---|
 | Agent, branch | plan.yaml |
-| State | `busy`, `idle`, `waiting`, `stuck?`, `relaying`, `needs you`. `stuck?` replaces `busy` when the agent has been `busy` with no hook call (`hook_at`) for 10 minutes |
+| State | `busy`, `idle`, `waiting`, `needs you?`, `relaying`, `needs you`. `needs you?` replaces `busy` or `waiting` when the agent has been in that state with no hook call of any kind (`hook_at`) for 10 minutes, for example after the user answered "No" to a permission prompt or pressed Esc, since no hook follows either. `needs you` (no question mark) means a failed relay |
 | Ctx | `ctx_tokens` and `ctx_pct`, as `84k 9%`. Green under the soft limit, yellow under the hard limit, red at or above it |
 | Relays | `relay.count` |
 | Last handoff | time and ok or failed |
