@@ -1,7 +1,7 @@
 # Notes
 
 ## Working on
-M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
+M5 done. Next: M6 (demo and site).
 
 ## Done
 - M0 `obs doctor`; M1 `state.py` + every probe handler (SPEC 7); M2 `paths.py`,
@@ -11,6 +11,11 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
 - M4 `relay.py` (policy, phases, continue prompts, stall), `watch.py` (Rich
   dashboard, keys q / r<n>, limits.json with pid), `obs relay`. 221 tests pass.
   Live: notes-core relayed on its own (hard, 60.8k -> 42.1k) and carried on.
+- Anchored excludes; user prompt pauses continue until next commit (10a69b4).
+- M5 `merge.py`, `obs merge-check [--keep]`: dependency order, conflicts with
+  files, missing branches, outside-owns report (warning only), tests with tail.
+  241 tests pass. Live: run-3 branches merge and pass; planted obs/clash
+  conflicted on notes/store.py and md-export still merged after it.
 
 ## Demo
 - `demo/make-repo.sh [DEST]` (default `~/projects/obs-demo`; refuses paths in a repo).
@@ -19,8 +24,8 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
   tasks `notes-core` (owns models/store/api/docs/tests) and `md-export`
   (`notes/export.py`). "add tags and search" alone is too small to relay at the
   test limits (agents finish in 2 steps).
-- Branches `obs/notes-core`, `obs/md-export` hold finished run-3 work: good input
-  for M5 merge-check. `m4-run1/*`, `m4-run2/*` are older test runs, safe to delete.
+- Branches `obs/notes-core`, `obs/md-export` hold finished run-3 work and pass
+  `obs merge-check`. `m4-run1/*`, `m4-run2/*` are older test runs, safe to delete.
 
 ## Half-done or broken
 - No failing tests.
@@ -42,6 +47,9 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
   "needs you"; a new commit clears it.
 - A user prompt (untagged) pauses continue prompts until the agent's next commit.
   The launch start prompt is tagged `[obs-relay start]` so it does not count.
+- merge-check: scratch worktree in a fresh temp dir, kept on any failure; merge
+  commits use identity "obs merge-check"; a missing branch fails the check;
+  files outside owns are only reported.
 - Excludes are anchored (`/.obs/`, `/.work/`, `/CLAUDE.local.md`). Repos launched
   before this keep their old unanchored lines too; harmless, remove by hand.
 - Re-launch reuses worktrees and keeps STATUS.md; resets agent state files.
@@ -68,5 +76,4 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
   same branch starts from "Current step: start" despite earlier commits.
 
 ## Next step
-Build M5 (SPEC 10, 12): `merge.py`, `obs merge-check`. Try it on `obs/notes-core`
-+ `obs/md-export` in obs-demo.
+Build M6 (SPEC 12, 13): demo and site.

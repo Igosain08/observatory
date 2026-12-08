@@ -562,9 +562,21 @@ relay.
 3. On a conflict, record the branch and the conflicting files from
    `git diff --name-only --diff-filter=U`, run `git merge --abort`, and continue
    with the next branch.
-4. Run `test_command` from plan.yaml in the scratch worktree.
-5. Print a table: branch, merged or conflicted, files, then the test result.
+4. Run `test_command` from plan.yaml in the scratch worktree (10-minute timeout).
+5. Print a table: branch, merged, conflicted or missing, files, files outside its
+   owns, then the test result and the last 30 lines of output if it failed.
 6. Remove the scratch worktree unless `--keep` was given or a step failed.
+
+Also (added in M5):
+
+- Before merging, compare the files each branch changed since base
+  (`git diff --name-only <base>...<branch>`) with its `owns` globs. Show files
+  outside its ownership in the table and as a warning. This never fails the check.
+- A task whose branch does not exist yet is shown as `missing` and fails the check.
+- Warn when an agent worktree has uncommitted changes: only commits are merged.
+- The scratch merge commits use the identity `obs merge-check`.
+- Exit 0 only when every branch merged and the tests passed (or there is no
+  `test_command`).
 
 Nothing is pushed and no branch is changed.
 

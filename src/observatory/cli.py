@@ -12,6 +12,7 @@ from rich.table import Table
 
 from observatory import doctor as doctor_mod
 from observatory import launch as launch_mod
+from observatory import merge as merge_mod
 from observatory import paths, tmux
 from observatory import plan as plan_mod
 from observatory import relay as relay_mod
@@ -239,6 +240,65 @@ def clean(
         console.print(f"Removed {wt}", markup=False)
     if not removed:
         console.print("No agent worktrees to remove.")
+
+
+RESULT_STYLE = {"merged": "green", "conflicted": "red", "missing": "yellow"}
+
+
+@app.command("merge-check")
+def merge_check(
+    keep: bool = typer.Option(False, "--keep", help="Keep the scratch worktree afterwards."),
+) -> None:
+    """Merge all task branches in a scratch worktree and run the tests."""
+    root = _root()
+    try:
+        with console.status("Merging task branches in a scratch worktree..."):
+            check = merge_mod.run(root, keep=keep)
+    except launch_mod.LaunchError as e:
+        console.print(f"[red]error:[/] {e}", highlight=False)
+        raise typer.Exit(1) from None
+
+    table = Table(title=f"Merge check onto {check.base}", title_justify="left")
+    for col in ("Task", "Branch", "Result", "Files", "Outside owns"):
+        table.add_column(col, overflow="fold")
+    for b in check.branches:
+        if b.status == "merged":
+            files = f"{len(b.files)} changed"
+        elif b.status == "conflicted":
+            files = "\n".join(b.files)
+        else:
+            files = "branch not found"
+        table.add_row(
+            b.task, b.branch, f"[{RESULT_STYLE[b.status]}]{b.status}[/]", files,
+            "\n".join(b.outside) or "-",
+        )  # fmt: skip
+    console.print(table)
+
+    t = check.tests
+    if t.status == "skipped":
+        console.print("Tests: [yellow]skipped[/] (no test_command in plan.yaml)")
+    elif t.status == "passed":
+        console.print(f"Tests: [green]passed[/] ({t.command})", highlight=False)
+    else:
+        how = "timed out" if t.status == "timeout" else f"failed, exit {t.exit_code}"
+        console.print(f"Tests: [red]{how}[/] ({t.command})", highlight=False)
+        tail = t.output.rstrip().splitlines()[-merge_mod.OUTPUT_TAIL :]
+        if tail:
+            console.print("\n".join(tail), markup=False, highlight=False)
+
+    for b in check.branches:
+        if b.outside:
+            console.print(
+                f"[yellow]warning:[/] {b.task} changed {len(b.outside)} file(s) outside its "
+                f"owns: {', '.join(b.outside)}",
+                highlight=False,
+            )
+    for w in check.warnings:
+        console.print(f"[yellow]warning:[/] {w}", highlight=False)
+    if check.scratch:
+        console.print(f"Scratch worktree kept at {check.scratch}", markup=False)
+    console.print("Merge check passed." if check.ok else "[red]Merge check failed.[/]")
+    raise typer.Exit(0 if check.ok else 1)
 
 
 # The planner `obs plan` uses. Tests replace it with a fake.
