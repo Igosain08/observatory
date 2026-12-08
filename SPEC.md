@@ -160,10 +160,12 @@ demo/             # small demo repo used for screenshots, see Milestone 6
   .claude/settings.local.json   # status line and hooks
 ```
 
-`obs launch` adds `.obs/`, `.work/` and `CLAUDE.local.md` to `.git/info/exclude`.
-That file is shared by all worktrees of the repo, so one edit covers every agent,
-and nothing is added to the repo's tracked `.gitignore`. If
-`.claude/settings.local.json` is not already excluded, add it too.
+`obs launch` adds `/.obs/`, `/.work/` and `/CLAUDE.local.md` to `.git/info/exclude`.
+The leading slash anchors each line to the worktree root, so a nested file or
+folder of the same name in the repo is never hidden. That file is shared by all
+worktrees of the repo, so one edit covers every agent, and nothing is added to the
+repo's tracked `.gitignore`. If `.claude/settings.local.json` is not already
+excluded, add `/.claude/settings.local.json` too.
 
 ### plan.yaml
 
@@ -364,7 +366,8 @@ rewrite it.
 Then open tmux:
 
 - `tmux new-session -d -s obs-<repo>` with one pane per agent and a bottom pane.
-- In each agent pane: `cd <worktree> && OBS_AGENT=<name> OBS_HOME=<.obs path> claude --strict-mcp-config "Read your brief and STATUS.md, then plan and start the first step."`
+- In each agent pane: `cd <worktree> && OBS_AGENT=<name> OBS_HOME=<.obs path> claude --strict-mcp-config "[obs-relay start] Read your brief and STATUS.md, then plan and start the first step."`
+  The `start` tag marks the first prompt as Observatory's, not the user's.
   `--strict-mcp-config` with no `--mcp-config` starts the agent without the user's
   MCP servers. `obs launch --keep-mcp` leaves the flag out.
 - In the bottom pane: `obs watch <limits>`, with the limits `obs launch` was given.
@@ -521,7 +524,10 @@ last step, and no relay fired). `obs watch` then keeps them going:
 - Leave at least 30 s between continue prompts to one agent.
 - After 3 continue prompts in a row with no new commit on the branch, stop sending
   them, log `stalled`, and show `needs you` in the dashboard. A new commit on the
-  branch, or a prompt from the user (no tag), clears it (`unstalled`).
+  branch clears it (`unstalled`).
+- A prompt from the user (no `[obs-relay ...]` tag) pauses continue prompts for that
+  agent until its next commit after that prompt: log `continue_paused`, then
+  `continue_resumed` once the branch head moves. It also clears a stall.
 - The tag tells the probe the prompt is not from the user.
 
 Safety rules:

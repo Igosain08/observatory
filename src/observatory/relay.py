@@ -9,7 +9,9 @@ section 3: `started` (relay start, for the user-typed abort), `tokens_before`,
 `status_mtime` (STATUS.md before the handoff), `done_pending` (relay_done not yet
 logged) and `force` (set by `obs relay` or the dashboard). For continue prompts:
 `nudges` (sent in a row without a new commit), `nudge_at`, `nudge_head` (branch
-head when the last one was sent), `nudge_id`, `stalled` and `stalled_at`.
+head when the last one was sent), `nudge_id`, `stalled`, `stalled_at`, and
+`paused`, `pause_head` and `user_prompt_at` (a prompt from the user pauses continue
+prompts until the next commit).
 """
 
 from __future__ import annotations
@@ -313,10 +315,22 @@ class Relay:
         if s.get("last_prompt_at") is None:  # still starting up
             return
         head = self.head(info.branch)
+        if s.get("last_prompt_tag") is None and s["last_prompt_at"] != r.get("user_prompt_at"):
+            # The user typed into the pane: leave the agent to them until it commits.
+            self._update(
+                info.name, paused=True, pause_head=head, user_prompt_at=s["last_prompt_at"],
+                stalled=False, stalled_at=None, nudges=0,
+            )  # fmt: skip
+            self._log(info.name, "continue_paused", reason="user prompt")
+            return
+        if r.get("paused"):
+            if head == r.get("pause_head"):
+                return
+            self._update(info.name, paused=False, pause_head=None, nudges=0, nudge_head=head)
+            self._log(info.name, "continue_resumed", reason="new commit")
+            r = state.read_state(self.home, info.name)["relay"]
         if r.get("stalled"):
-            user_at = ts(s.get("last_prompt_at")) if s.get("last_prompt_tag") is None else None
-            stalled_at = ts(r.get("stalled_at")) or 0
-            if head == r.get("nudge_head") and not (user_at and user_at > stalled_at):
+            if head == r.get("nudge_head"):
                 return
             self._update(info.name, stalled=False, stalled_at=None, nudges=0, nudge_head=head)
             self._log(info.name, "unstalled")

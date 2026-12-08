@@ -90,7 +90,7 @@ def plan(
     if path.exists():
         shutil.copyfile(path, path.with_name(PLAN_FILE + ".bak"))
     plan_mod.dump_plan(proposed, path)
-    paths.add_excludes(root, [f"{paths.OBS_DIR}/"])
+    paths.add_excludes(root, [f"/{paths.OBS_DIR}/"])
 
     print_plan(proposed, errors, warnings)
     rel = Path(paths.OBS_DIR) / PLAN_FILE

@@ -154,7 +154,7 @@ def test_launch_creates_worktrees_and_files(repo, fake_tmux):
     assert '"api"' not in api_brief.split("## Other agents")[1]
 
     exclude = (repo / ".git" / "info" / "exclude").read_text().splitlines()
-    for pat in [".obs/", ".work/", "CLAUDE.local.md", ".claude/settings.local.json"]:
+    for pat in ["/.obs/", "/.work/", "/CLAUDE.local.md", "/.claude/settings.local.json"]:
         assert pat in exclude
     assert git(repo, "status", "--porcelain") == ""
 
@@ -295,7 +295,7 @@ def test_settings_exclude_skipped_when_already_ignored(repo, fake_tmux):
     write_plan(repo)
     do_launch(repo)
     exclude = (repo / ".git" / "info" / "exclude").read_text().splitlines()
-    assert ".claude/settings.local.json" not in exclude
+    assert "/.claude/settings.local.json" not in exclude
 
 
 # Workspace trust
@@ -357,6 +357,25 @@ def test_launch_pre_trusts_repo(repo, fake_tmux, tmp_path):
     assert any(n.startswith(f"changed {config}:") and "backup in" in n for n in notes)
     data = json.loads(config.read_text())
     assert data["projects"][str(repo.resolve())]["hasTrustDialogAccepted"] is True
+
+
+def test_excludes_are_anchored(repo, fake_tmux):
+    # A tracked nested CLAUDE.local.md, .work/ and .obs/ in the target repo stay visible.
+    for rel in ["docs/CLAUDE.local.md", "notes/.work/keep.txt", "notes/.obs/keep.txt"]:
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("mine\n")
+    write_plan(repo)
+    do_launch(repo)
+    exclude = (repo / ".git" / "info" / "exclude").read_text().splitlines()
+    added = [line for line in exclude if line and not line.startswith("#")]
+    assert added == ["/.obs/", "/.work/", "/CLAUDE.local.md", "/.claude/settings.local.json"]
+    status = git(repo, "status", "--porcelain", "--untracked-files=all")
+    for rel in ["docs/CLAUDE.local.md", "notes/.work/keep.txt", "notes/.obs/keep.txt"]:
+        assert f"?? {rel}" in status
+    # The root-level files obs writes are still hidden in every worktree.
+    wt = paths.worktree_path(repo, "store")
+    assert (wt / "CLAUDE.local.md").exists() and (wt / ".work" / "BRIEF.md").exists()
+    assert git(wt, "status", "--porcelain", "--untracked-files=all") == ""
 
 
 # obs stop

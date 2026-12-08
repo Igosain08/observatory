@@ -83,13 +83,20 @@ class Harness:
         at = iso(self.t)
         state.update_state(self.home, "a", lambda s: probe.apply_statusline(s, payload, at))
 
-    def turn(self, tokens, then_wait=4):
-        """The agent works one turn and ends idle with `tokens` in context."""
-        self.prompt("work")
+    def turn(self, tokens, then_wait=4, prompt="[obs-relay start] Read your brief"):
+        """The agent works one turn and ends idle with `tokens` in context.
+
+        The default prompt is launch's tagged start prompt; see user_turn.
+        """
+        self.prompt(prompt)
         self.advance(1)
         self.statusline(tokens)
         self.hook("stop", session_id="s1")
         self.advance(then_wait)
+
+    def user_turn(self, tokens, text="please also handle X", then_wait=4):
+        """The user types into the pane (no tag) and the agent answers."""
+        self.turn(tokens, then_wait=then_wait, prompt=text)
 
     def answer(self, tokens, then_wait=4):
         """The agent works one turn in reply to the last thing the relay typed."""
@@ -655,18 +662,64 @@ def test_stall_clears_on_new_commit(h):
     assert h.events("continue")[-1]["n"] == 1
 
 
-def test_stall_clears_when_user_types(h):
+def test_user_prompt_clears_stall_but_pauses(h):
     h.start()
     h.turn(45_000)
     nudge_until_stalled(h)
     h.tick()
     assert h.s["relay"]["stalled"] is True
     h.advance(5)
-    h.turn(46_000)  # the user types a prompt (no tag) and the agent answers
+    h.user_turn(46_000)
     h.advance(NUDGE_GAP)
     h.tick()
-    assert h.s["relay"]["stalled"] is False
-    assert h.events("continue")[-1]["n"] == 1
+    r = h.s["relay"]
+    assert r["stalled"] is False and r["paused"] is True
+    assert h.events("continue")[-1]["n"] == NUDGE_MAX  # nothing new sent
+
+
+def test_user_prompt_pauses_continue_until_next_commit(h):
+    h.start()
+    h.turn(42_000)
+    h.tick()
+    assert len(h.events("continue")) == 1
+    h.advance(NUDGE_GAP)
+    h.user_turn(44_000, text="why did you pick a list for tags?")
+    h.tick()
+    (ev,) = h.events("continue_paused")
+    assert ev["reason"] == "user prompt"
+    sent = len(h.sent)
+    for _ in range(5):  # the user keeps the agent idle: no continue prompts
+        h.advance(NUDGE_GAP * 2)
+        h.tick()
+    assert len(h.sent) == sent and len(h.events("continue")) == 1
+    assert h.events("stalled") == []
+    # A second user prompt keeps it paused and is logged once.
+    h.user_turn(45_000, text="ok, go on")
+    h.tick()
+    assert len(h.events("continue_paused")) == 2 and len(h.sent) == sent
+    # The agent commits during a later turn: continue prompts resume, counted afresh.
+    h.heads["obs/a"] = "c2"
+    h.user_turn(46_000, text="commit that")
+    h.tick()  # pause recorded with the new head, so still paused
+    assert len(h.sent) == sent
+    h.heads["obs/a"] = "c3"
+    h.turn(47_000, prompt=f"[obs-relay {h.s['relay']['nudge_id']}] Continue")
+    h.advance(NUDGE_GAP)
+    h.tick()
+    assert h.events("continue_resumed")[0]["reason"] == "new commit"
+    assert h.events("continue")[-1]["n"] == 1 and len(h.sent) == sent + 1
+
+
+def test_tagged_prompts_do_not_pause(h):
+    h.start()
+    h.turn(42_000)  # the tagged start prompt
+    h.tick()
+    rid = h.s["relay"]["nudge_id"]
+    h.advance(NUDGE_GAP)
+    h.answer(43_000)  # the agent answers the tagged continue prompt
+    h.tick()
+    assert h.events("continue_paused") == []
+    assert [e["n"] for e in h.events("continue")] == [1, 2] and rid
 
 
 def test_continue_send_failure_stalls(h):

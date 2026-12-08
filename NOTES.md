@@ -39,7 +39,11 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
   done_pending, force, nudges, nudge_at, nudge_head, nudge_id, stalled, stalled_at.
   Resume timeout 60 s (spec named none). 2-minute cooldown gates relays only.
 - `obs relay` sets `relay.force`; watch carries it out. Stalled agents show
-  "needs you"; a new commit or an untagged user prompt clears it.
+  "needs you"; a new commit clears it.
+- A user prompt (untagged) pauses continue prompts until the agent's next commit.
+  The launch start prompt is tagged `[obs-relay start]` so it does not count.
+- Excludes are anchored (`/.obs/`, `/.work/`, `/CLAUDE.local.md`). Repos launched
+  before this keep their old unanchored lines too; harmless, remove by hand.
 - Re-launch reuses worktrees and keeps STATUS.md; resets agent state files.
   `obs clean` refuses while the tmux session runs, even with `--force`.
 - Session name `obs-<repo>` (gives `obs-obs-demo`); panes.json has session,
@@ -55,13 +59,9 @@ M4 done. Next: M5 (merge check), on `~/projects/obs-demo`.
 - tmux panes run brew's claude 2.1.304; plain shell has 2.1.339.
 
 ## Open questions
-- A continue prompt also follows a turn the user started by typing (untagged), if
-  STATUS.md is not done. Fine so far; revisit if it gets in the way.
+- None.
 
 ## Future work
-- Exclude `/CLAUDE.local.md` (anchored) instead of `CLAUDE.local.md`: the unanchored
-  line also hides nested files. It hid `templates/CLAUDE.local.md` here, so M3
-  committed without it (fixed in M4 by renaming it `claude-local.md`).
 - `obs plan` table squeezes "Done when" at 80 columns; print it under the table.
 - Catch stale busy/waiting sooner via `tmux capture-pane` (empty input box).
 - `obs clean` loses STATUS.md (excluded, uncommitted); a later re-launch on the

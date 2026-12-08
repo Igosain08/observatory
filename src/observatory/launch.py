@@ -22,10 +22,15 @@ PLAN_FILE = "plan.yaml"
 PANES_FILE = "panes.json"
 WORK_DIR = ".work"
 SETTINGS_REL = ".claude/settings.local.json"
-EXCLUDES = [f"{paths.OBS_DIR}/", f"{WORK_DIR}/", "CLAUDE.local.md"]
+# Anchored with a leading slash, so they match only at the worktree root and never
+# hide a nested file of the same name (an unanchored CLAUDE.local.md once hid a template).
+EXCLUDES = [f"/{paths.OBS_DIR}/", f"/{WORK_DIR}/", "/CLAUDE.local.md"]
 WATCH_LINES = 10
 BACKUP_SUFFIX = ".obs-backup"
-START_PROMPT = "Read your brief and STATUS.md, then plan and start the first step."
+# Tagged so the probe and relay know it came from Observatory, not the user.
+START_PROMPT = (
+    "[obs-relay start] Read your brief and STATUS.md, then plan and start the first step."
+)
 
 HOOKS = {
     "UserPromptSubmit": "obs-probe hook prompt",
@@ -218,7 +223,7 @@ def write_agent_files(plan: dict, task: dict, wt: Path, home: Path) -> list[str]
 def add_excludes(root: Path) -> None:
     paths.add_excludes(root, EXCLUDES)
     if not paths.is_ignored(root, SETTINGS_REL):
-        paths.add_excludes(root, [SETTINGS_REL])
+        paths.add_excludes(root, [f"/{SETTINGS_REL}"])
 
 
 # Workspace trust
