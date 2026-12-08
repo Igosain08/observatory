@@ -39,6 +39,9 @@ RELAYING = ("handoff", "clear", "resume")
 LAST_STEP_RE = re.compile(r"^\W*Last step:\W*yes\b", re.IGNORECASE | re.MULTILINE)
 TASK_DONE_RE = re.compile(r"^\W*Current step:\W*done\b", re.IGNORECASE | re.MULTILINE)
 DONE_WHEN_RE = re.compile(r"^\W*Done-when check:\W*pass", re.IGNORECASE | re.MULTILINE)
+NOT_LAST_STEP_RE = re.compile(r"^\W*Last step:\W*no\b", re.IGNORECASE | re.MULTILINE)
+NEXT_STEP_RE = re.compile(r"^\W*Next step:[ \t*_]*(.*)$", re.IGNORECASE | re.MULTILINE)
+NO_NEXT_STEP_RE = re.compile(r"(none|nothing|done|n/?a|-+)(\W|$)", re.IGNORECASE)
 
 
 def handoff_prompt(rid: str) -> str:
@@ -141,11 +144,23 @@ def finished(worktree: Path) -> str | None:
         return None
     if TASK_DONE_RE.search(text):
         return "task done"
-    if DONE_WHEN_RE.search(text):
-        return "done-when passing"
     if LAST_STEP_RE.search(text):
         return "last step"
+    if DONE_WHEN_RE.search(text) and not steps_remain(text):
+        return "done-when passing"
     return None
+
+
+def steps_remain(text: str) -> bool:
+    """True if STATUS.md still lists work: "Last step: no", or a real "Next step".
+
+    A passing done-when check after an early step does not stop continue prompts
+    (seen in the M6 demo: an agent set "passing" after step 1 of 2 and stopped).
+    """
+    if NOT_LAST_STEP_RE.search(text):
+        return True
+    m = NEXT_STEP_RE.search(text)
+    return bool(m and m.group(1).strip() and not NO_NEXT_STEP_RE.match(m.group(1).strip()))
 
 
 # Requests from outside obs watch

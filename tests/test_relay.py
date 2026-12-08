@@ -534,6 +534,18 @@ def test_finished(tmp_path):
         ("Current step: done. Tests pass\n", "task done"),
         ("Done-when check: passing\n", "done-when passing"),
         ("Done-when check: passes (20 tests)\n", "done-when passing"),
+        ("Next step: none - ready to merge\nDone-when check: passing\n", "done-when passing"),
+        ("Next step: none (waiting for merge)\nDone-when check: passing\n", "done-when passing"),
+        ("Next step: -\nLast step: yes\nDone-when check: passing\n", "last step"),
+        # Passing, but STATUS.md still lists work: keep sending continue prompts.
+        (
+            "Current step: 1 of 2 done (notes/cli.py and tests/test_cli.py)\n"
+            "Next step: 2 - document the CLI in README.md\n"
+            "Last step: no\nDone-when check: passing\n",
+            None,
+        ),
+        ("Next step: write the docs\nDone-when check: passing\n", None),
+        ("Last step: no\nNext step: none\nDone-when check: passing\n", None),
         ("Last step: yes\n", "last step"),
     ]:
         status.write_text(text)
@@ -569,7 +581,12 @@ def test_no_continue_before_three_seconds_idle(h):
 
 
 @pytest.mark.parametrize(
-    "status", ["Current step: done\n", "Done-when check: passing\n", "Last step: yes\n"]
+    "status",
+    [
+        "Current step: done\n",
+        "Next step: none\nDone-when check: passing\n",
+        "Last step: yes\n",
+    ],
 )
 def test_no_continue_when_finished(h, status):
     h.start()
@@ -729,3 +746,15 @@ def test_continue_send_failure_stalls(h):
     h.tick()
     assert h.s["relay"]["stalled"] is True
     assert h.events("stalled")[0]["reason"].startswith("could not type into pane %1")
+
+
+def test_continue_despite_early_passing(h):
+    """The M6 attempt-1 case: passing after step 1 of 2 must not stop continue prompts."""
+    h.start()
+    h.status.write_text(
+        "Current step: 1 of 2 done\nNext step: 2 - document the CLI in README.md\n"
+        "Last step: no\nDone-when check: passing\n"
+    )
+    h.turn(45_000)
+    h.tick()
+    assert len(h.events("continue")) == 1

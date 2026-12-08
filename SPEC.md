@@ -522,8 +522,10 @@ last step, and no relay fired). `obs watch` then keeps them going:
   at least one prompt, and the relay policy does not relay it, type the continue
   prompt with a new id. The relay's 2-minute gap holds back relays only, not
   continue prompts. Log `continue` with the id and the count.
-- Do not send it when STATUS.md says "Current step: done", "Last step: yes" or
-  "Done-when check: passing".
+- Do not send it when STATUS.md says "Current step: done" or "Last step: yes", or
+  "Done-when check: passing" while no steps remain. Steps remain if STATUS.md says
+  "Last step: no" or names a "Next step" other than none, nothing, done, n/a or
+  `-` (in the M6 demo an agent marked "passing" after step 1 of 2 and stopped).
 - Leave at least 30 s between continue prompts to one agent.
 - After 3 continue prompts in a row with no new commit on the branch, stop sending
   them, log `stalled`, and show `needs you` in the dashboard. A new commit on the
