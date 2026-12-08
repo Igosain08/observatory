@@ -137,7 +137,7 @@ src/observatory/
   relay.py        # relay state machine
   watch.py        # dashboard plus relay loop
   merge.py        # merge-check
-  templates/      # BRIEF.md, STATUS.md, CLAUDE.local.md, handoff prompt
+  templates/      # BRIEF.md, STATUS.md, claude-local.md (becomes CLAUDE.local.md)
 tests/
 docs/             # GitHub Pages site
 demo/             # small demo repo used for screenshots, see Milestone 6
@@ -314,7 +314,8 @@ For each task, in plan order:
    when, dependencies, warnings, and an "Other agents" section listing every other
    task's name and owned files.
 3. Write `.work/STATUS.md` from the template, with "Current step: start",
-   "Next step: read the brief and plan the first step" and "Last step: no".
+   "Next step: read the brief and plan the first step", "Last step: no" and
+   "Done-when check: not passing yet".
 4. Write `.work/obs.json` with the agent name and the absolute path of `.obs/`.
 5. Write `CLAUDE.local.md`:
 
@@ -327,10 +328,13 @@ For each task, in plan order:
    - Edit only the files listed under "Owns" in the brief. If you need a change in
      a file another agent owns, write it under "Open questions" in STATUS.md and
      carry on.
-   - Work through the steps in your brief without asking for confirmation between
-     them. Stop only when the done-when check passes or you are blocked. If blocked,
-     write the blocker under "Open questions" in STATUS.md, commit, and stop.
-   - Commit your work on this branch at the end of each step.
+   - Commit your work on this branch at the end of each step. Then end your turn with
+     a one-line summary. Do not ask for confirmation: Observatory will tell you to
+     continue.
+   - When the done-when check passes, set "Done-when check: passing" in STATUS.md.
+     When the whole task is finished, set "Current step: done".
+   - If you are blocked, write the blocker under "Open questions" in STATUS.md,
+     commit, and stop.
    - Keep STATUS.md current when asked to hand off.
    - When you start the last step of your task, set "Last step: yes" in STATUS.md.
    ```
@@ -497,6 +501,29 @@ Resume prompt:
 > [obs-relay <id>] You were restarted with a fresh context. Your brief and
 > STATUS.md are loaded above. Continue with the next step in STATUS.md.
 
+Continue prompt:
+
+> [obs-relay <id>] Continue with the next step in STATUS.md.
+
+### Continue prompts
+
+Agents end their turn after each step's commit instead of asking for
+confirmation, so that the relay has an idle moment at every commit (added in M4:
+with agents working straight through, they went idle only at the end, on their
+last step, and no relay fired). `obs watch` then keeps them going:
+
+- When an agent is `idle` for at least 3 s, its relay phase is `none`, it has had
+  at least one prompt, and the relay policy does not relay it, type the continue
+  prompt with a new id. The relay's 2-minute gap holds back relays only, not
+  continue prompts. Log `continue` with the id and the count.
+- Do not send it when STATUS.md says "Current step: done", "Last step: yes" or
+  "Done-when check: passing".
+- Leave at least 30 s between continue prompts to one agent.
+- After 3 continue prompts in a row with no new commit on the branch, stop sending
+  them, log `stalled`, and show `needs you` in the dashboard. A new commit on the
+  branch, or a prompt from the user (no tag), clears it (`unstalled`).
+- The tag tells the probe the prompt is not from the user.
+
 Safety rules:
 
 - Act only on agents whose state is `idle`, never on `busy` or `waiting`.
@@ -512,7 +539,7 @@ Safety rules:
 | Column | Source |
 |---|---|
 | Agent, branch | plan.yaml |
-| State | `busy`, `idle`, `waiting`, `needs you?`, `relaying`, `needs you`. `needs you?` replaces `busy` or `waiting` when the agent has been in that state with no hook call of any kind (`hook_at`) for 10 minutes, for example after the user answered "No" to a permission prompt or pressed Esc, since no hook follows either. `needs you` (no question mark) means a failed relay |
+| State | `busy`, `idle`, `waiting`, `needs you?`, `relaying`, `needs you` (also for a stalled agent, see "Continue prompts"). `needs you?` replaces `busy` or `waiting` when the agent has been in that state with no hook call of any kind (`hook_at`) for 10 minutes, for example after the user answered "No" to a permission prompt or pressed Esc, since no hook follows either. `needs you` (no question mark) means a failed relay |
 | Ctx | `ctx_tokens` and `ctx_pct`, as `84k 9%`. Green under the soft limit, yellow under the hard limit, red at or above it |
 | Relays | `relay.count` |
 | Last handoff | time and ok or failed |

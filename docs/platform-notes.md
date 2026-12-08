@@ -228,3 +228,33 @@ Also seen:
 - `.claude/settings.local.json` may already be ignored by the user's global
   gitignore (here `**/.claude/settings.local.json`); `obs launch` then skips its
   exclude line.
+
+## M4 checks (2026-12-07, Claude Code 2.1.304 in the panes)
+
+Live runs on the demo repo with `--soft 50k --hard 60k --min-growth 15k`.
+
+- **Run 1, "add tags and search to notes", agents told to work straight through.**
+  No relay: each agent did its whole task in one turn and went idle once, at the
+  end, with "Last step: yes" (rule 2), or under the 15k minimum growth (rule 3).
+  This led to the continue prompts in SPEC section 8. A forced relay
+  (`obs relay api`) then went through handoff, `/clear` and resume in 16 s,
+  55,298 → 41,042 tokens.
+- **Run 2, same goal, with continue prompts.** Each agent got one continue after
+  step 1 and none after STATUS.md said done. Still no relay: whole-task growth was
+  13k and 17k, and the task had only two steps.
+- **Run 3, "add tags and search, per-note revision history with an undo endpoint,
+  and Markdown export of all notes".** `notes-core` relayed on its own (reason
+  `hard`) at 60,773 tokens: `relay_start` 01:19:46, `handoff_ok` 01:20:14 (handoff
+  turn 28 s, STATUS.md 1,516 bytes), `cleared` 0.3 s later, `resumed` 1.7 s after
+  that, `relay_done` 01:20:18 at 42,055 tokens. The fresh session went straight to
+  step 3 from STATUS.md and committed it 30 s after the resume.
+
+Also seen:
+
+- `/clear` typed with `send-keys` gave `SessionStart` `source: clear` within 0.3 s.
+  The first status line with known tokens arrived about 2 s after the resume
+  prompt.
+- The grey prompt suggestion Claude Code shows in an idle input box (for example
+  "go ahead with step 2") does not get in the way: `send-keys -l` replaces it.
+- Agents recorded "Done-when check: passing" and "Current step: done" as asked.
+- STATUS.md is not committed (`.work/` is excluded); agents said so themselves.

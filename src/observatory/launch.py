@@ -210,7 +210,8 @@ def write_agent_files(plan: dict, task: dict, wt: Path, home: Path) -> list[str]
         status.write_text(template("STATUS.md", name=task["name"]))
     obs_json = {"agent": task["name"], "home": str(home)}
     (work / "obs.json").write_text(json.dumps(obs_json) + "\n")
-    (wt / "CLAUDE.local.md").write_text(template("CLAUDE.local.md", name=task["name"]))
+    # The template has another name: a repo that excludes CLAUDE.local.md would hide it.
+    (wt / "CLAUDE.local.md").write_text(template("claude-local.md", name=task["name"]))
     return notes + merge_settings(wt / SETTINGS_REL)
 
 

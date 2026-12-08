@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import sys
-import time
 from pathlib import Path
 
 import typer
@@ -15,6 +14,8 @@ from observatory import doctor as doctor_mod
 from observatory import launch as launch_mod
 from observatory import paths, tmux
 from observatory import plan as plan_mod
+from observatory import relay as relay_mod
+from observatory import watch as watch_mod
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 console = Console()
@@ -171,19 +172,43 @@ def watch(
     repeat_fails: str = REPEAT_FAILS,
     no_relay: bool = typer.Option(False, "--no-relay", help="Show the dashboard only."),
 ) -> None:
-    """Dashboard and relay loop. Runs in the bottom pane. (Placeholder until M4.)"""
+    """Dashboard and relay loop. Runs in the bottom pane."""
+    root = _root()
     limits = _limits(
         min_growth=min_growth, soft=soft, hard=hard,
         repeat_reads=repeat_reads, repeat_fails=repeat_fails,
     )
-    shown = " ".join(launch_mod.limits_args(limits))
-    console.print(f"obs watch: limits {shown}{' (no relay)' if no_relay else ''}")
-    console.print("The dashboard and relay arrive in M4. Ctrl-C to quit.")
     try:
-        while True:
-            time.sleep(3600)
-    except KeyboardInterrupt:
-        pass
+        watch_mod.run(root, limits, relay_on=not no_relay)
+    except plan_mod.PlanError as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+
+
+@app.command()
+def relay(agent: str = typer.Argument(..., help="The agent to relay, as named in plan.yaml.")):
+    """Force a relay for AGENT at its next idle (obs watch carries it out)."""
+    root = _root()
+    try:
+        plan = plan_mod.load_plan(paths.obs_dir(root) / PLAN_FILE)
+    except plan_mod.PlanError as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+    names = [t.get("name") for t in plan.get("tasks") or [] if isinstance(t, dict)]
+    if agent not in names:
+        console.print(f"[red]error:[/] no agent {agent!r} in plan.yaml ({', '.join(names)})")
+        raise typer.Exit(1)
+    home = paths.obs_dir(root)
+    try:
+        msg = relay_mod.request_relay(str(home), agent)
+    except relay_mod.RelayError as e:
+        console.print(f"[red]error:[/] {e}")
+        raise typer.Exit(1) from None
+    console.print(msg)
+    if not watch_mod.watch_running(home):
+        console.print(
+            "[yellow]warning:[/] obs watch is not running; the relay starts when it runs."
+        )
 
 
 @app.command()

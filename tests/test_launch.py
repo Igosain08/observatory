@@ -139,8 +139,11 @@ def test_launch_creates_worktrees_and_files(repo, fake_tmux):
         local = (wt / "CLAUDE.local.md").read_text()
         assert local.startswith(f'# You are agent "{t["name"]}" in an Observatory session')
         assert "@.work/BRIEF.md\n@.work/STATUS.md" in local
-        assert "without asking for confirmation between" in local
-        assert 'write the blocker under "Open questions" in STATUS.md, commit, and stop' in local
+        assert "Do not ask for confirmation: Observatory will tell you to" in local
+        assert 'set "Done-when check: passing" in STATUS.md' in local
+        assert 'set "Current step: done"' in local
+        assert 'write the blocker under "Open questions" in STATUS.md,\n  commit, and stop' in local
+        assert "Done-when check: not passing yet" in status
         settings = json.loads((wt / ".claude" / "settings.local.json").read_text())
         assert settings["statusLine"]["command"] == "obs-probe statusline"
         assert set(settings["hooks"]) == set(launch.HOOKS)
@@ -451,3 +454,16 @@ def test_cli_launch_bad_limit(monkeypatch, repo, fake_tmux):
     assert result.exit_code == 1
     assert "not a whole number" in result.output
     assert fake_tmux.calls == []
+
+
+def test_templates_are_not_ignored_by_git():
+    """A template hidden by an exclude pattern would never be committed (M3 bug)."""
+    from importlib import resources
+    from pathlib import Path
+
+    folder = Path(str(resources.files("observatory").joinpath("templates")))
+    names = sorted(p.name for p in folder.iterdir() if p.is_file())
+    assert names == ["BRIEF.md", "STATUS.md", "claude-local.md"]
+    for name in names:
+        out = paths.git(["check-ignore", "-q", str(folder / name)], folder, check=False)
+        assert out.returncode == 1, f"{name} is ignored by git"
