@@ -279,6 +279,10 @@ these instructions in the prompt:
   only reads, a concrete done-when check, and its dependencies.
 - No file may be owned by two tasks. Shared files go in one task's `owns` and the
   others' `reads`, with a warning describing the agreed interface.
+- Every task's done-when must be checkable inside that task's own worktree. A task
+  that depends on another builds and tests against the agreed interface from the
+  warnings, using a minimal stand-in where needed. The real integration is checked
+  by merge-check (section 10).
 - Prefer fewer, larger tasks over many small ones. If the goal cannot be split
   safely, return one task.
 

@@ -145,6 +145,11 @@ Rules:
   done-when check, and its dependencies (names of other tasks).
 - No file may be owned by two tasks. Shared files go in one task's "owns" and the
   others' "reads", with a warning describing the agreed interface.
+- Every task's done-when must be checkable inside that task's own worktree, which
+  holds only the base branch plus that task's own changes. A task that depends on
+  another builds and tests against the agreed interface from the warnings, using a
+  minimal stand-in where needed; the real integration is checked later by a merge
+  check, not by any one task.
 - Prefer fewer, larger tasks over many small ones. If the goal cannot be split
   safely, return one task.
 - Paths are relative to the repository root. "owns" may use globs (* within one
