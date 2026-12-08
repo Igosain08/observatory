@@ -200,6 +200,25 @@ def test_launch_tmux_layout_and_commands(repo, fake_tmux):
     assert len(enters) == 3
 
 
+def test_launch_model(repo, fake_tmux):
+    write_plan(repo)
+    do_launch(repo, model="sonnet")
+    for pane in ("%0", "%1"):
+        args = shlex.split(fake_tmux.typed()[pane])
+        assert args[args.index("claude") :][:4] == [
+            "claude", "--strict-mcp-config", "--model", "sonnet",
+        ]  # fmt: skip
+    assert "--model" not in fake_tmux.typed()["%2"]  # not the watch pane
+
+
+def test_cli_launch_model(monkeypatch, repo, fake_tmux):
+    write_plan(repo)
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["launch", "--model", "sonnet"])
+    assert result.exit_code == 0, result.output
+    assert "--model sonnet" in fake_tmux.typed()["%0"]
+
+
 def test_launch_keep_mcp(repo, fake_tmux):
     write_plan(repo)
     do_launch(repo, keep_mcp=True)

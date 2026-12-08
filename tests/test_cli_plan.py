@@ -91,3 +91,34 @@ def test_obs_plan_detached_head(monkeypatch, repo):
 
 def test_reply_helper_shape():
     assert "goal" not in json.loads(reply(GOOD))
+
+
+def test_obs_plan_model(monkeypatch, repo):
+    monkeypatch.chdir(repo)
+    seen = []
+
+    def fake(prompt, root, model=None):
+        seen.append(model)
+        return reply(GOOD)
+
+    monkeypatch.setattr(cli, "PLANNER", fake)
+    result = runner.invoke(cli.app, ["plan", "goal", "--model", "opus"])
+    assert result.exit_code == 0, result.output
+    assert seen == ["opus"]
+
+
+def test_claude_planner_passes_model(monkeypatch, tmp_path):
+    import subprocess
+
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        out = json.dumps({"result": "{}", "is_error": False})
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(pm.subprocess, "run", fake_run)
+    pm.claude_planner("p", tmp_path, model="opus")
+    pm.claude_planner("p", tmp_path)
+    assert calls[0][-2:] == ["--model", "opus"]
+    assert "--model" not in calls[1]

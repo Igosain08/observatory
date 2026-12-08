@@ -249,8 +249,8 @@ the token count is unknown until the fresh session's first response.
 | Command | What it does |
 |---|---|
 | `obs doctor` | Checks git, tmux, claude and their versions, and runs the Milestone 0 probes |
-| `obs plan "<goal>" [--agents N] [--base BRANCH] [--test CMD]` | Proposes a plan and writes `.obs/plan.yaml` |
-| `obs launch [LIMITS] [--keep-mcp]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
+| `obs plan "<goal>" [--agents N] [--base BRANCH] [--test CMD] [--model M]` | Proposes a plan and writes `.obs/plan.yaml` |
+| `obs launch [LIMITS] [--keep-mcp] [--model M]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
 | `obs watch [LIMITS] [--no-relay]` | Dashboard and relay loop. Runs in the bottom pane |
 | `obs relay <agent>` | Forces a relay for one agent now |
 | `obs merge-check [--keep]` | Merges all task branches in a scratch worktree and runs the tests |
@@ -261,6 +261,8 @@ the token count is unknown until the fresh session's first response.
 `LIMITS` are the relay policy's numbers from section 8, with these defaults:
 `--min-growth 60k --soft 150k --hard 220k --repeat-reads 3 --repeat-fails 3`.
 Token values accept a `k` suffix. `obs launch` passes its limits on to `obs watch`.
+`--model` is passed to `claude --model` (the planner's `claude -p` for `obs plan`,
+every agent for `obs launch`); without it, claude's default model is used.
 
 ## 5. Splitter
 

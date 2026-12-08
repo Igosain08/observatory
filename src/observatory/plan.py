@@ -167,7 +167,7 @@ Reply with one JSON object only, no other text, in this shape:
 """
 
 
-def claude_planner(prompt: str, root: Path) -> str:
+def claude_planner(prompt: str, root: Path, model: str | None = None) -> str:
     """Run `claude -p` in the repo root with read-only tools and return its result text."""
     cmd = [
         "claude",
@@ -179,6 +179,8 @@ def claude_planner(prompt: str, root: Path) -> str:
         PLANNER_TOOLS,
         "--strict-mcp-config",
     ]
+    if model:
+        cmd += ["--model", model]
     try:
         out = subprocess.run(
             cmd, cwd=root, capture_output=True, text=True, timeout=PLANNER_TIMEOUT

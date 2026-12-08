@@ -66,6 +66,9 @@ def plan(
     agents: int = typer.Option(3, "--agents", "-n", min=1, max=8, help="Maximum tasks."),
     base: str = typer.Option(None, "--base", help="Base branch. Default: the current one."),
     test: str = typer.Option(None, "--test", help="Command that runs the tests."),
+    model: str = typer.Option(
+        None, "--model", help="Model for the planner, e.g. opus. Default: your claude default."
+    ),
 ) -> None:
     """Propose a plan for GOAL and write it to .obs/plan.yaml."""
     try:
@@ -80,7 +83,10 @@ def plan(
 
     with console.status(f"Planning with claude -p (up to {plan_mod.PLANNER_TIMEOUT} s)..."):
         try:
-            proposed = plan_mod.propose_plan(goal, root, agents, base, test, planner=PLANNER)
+            planner = PLANNER
+            if model:
+                planner = lambda prompt, r: PLANNER(prompt, r, model=model)  # noqa: E731
+            proposed = plan_mod.propose_plan(goal, root, agents, base, test, planner=planner)
         except plan_mod.PlanError as e:
             console.print(f"[red]error:[/] {e}")
             raise typer.Exit(1) from None
@@ -139,6 +145,9 @@ def launch(
     repeat_reads: str = REPEAT_READS,
     repeat_fails: str = REPEAT_FAILS,
     keep_mcp: bool = typer.Option(False, "--keep-mcp", help="Let agents load your MCP servers."),
+    model: str = typer.Option(
+        None, "--model", help="Model for every agent, e.g. sonnet. Default: your claude default."
+    ),
 ) -> None:
     """Create worktrees and agent files from .obs/plan.yaml and open the tmux session."""
     root = _root()
@@ -149,7 +158,7 @@ def launch(
     size = shutil.get_terminal_size((200, 50))
     try:
         record = launch_mod.launch(
-            root, limits, keep_mcp=keep_mcp, size=(size.columns, size.lines),
+            root, limits, keep_mcp=keep_mcp, size=(size.columns, size.lines), model=model,
             say=lambda m: console.print(m, markup=False, highlight=False),
         )
     except launch_mod.LaunchError as e:
