@@ -1,0 +1,3 @@
+title: Observatory
+description: Run several Claude Code agents in parallel on one repo, keep their context fresh, and check that their branches merge.
+theme: jekyll-theme-minimal
