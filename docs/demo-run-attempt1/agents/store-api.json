@@ -1,0 +1,30 @@
+{
+ "agent": "store-api",
+ "session_id": "<session-id>",
+ "prev_session_id": null,
+ "state": "idle",
+ "state_at": "2026-12-08T01:47:00.091Z",
+ "hook_at": "2026-12-08T01:48:00.156Z",
+ "ctx_pct": 6,
+ "ctx_tokens": 59473,
+ "ctx_size": 1000000,
+ "ctx_at": "2026-12-08T01:52:11.138Z",
+ "tokens_base": 41195,
+ "cleared_at": null,
+ "last_prompt_tag": "dfc7",
+ "last_prompt_at": "2026-12-08T01:46:10.956Z",
+ "reads": {},
+ "fails": {},
+ "relay": {
+  "phase": "none",
+  "id": null,
+  "since": null,
+  "count": 0,
+  "last": null,
+  "last_ok": null,
+  "nudges": 1,
+  "nudge_at": "2026-12-08T01:46:10.680Z",
+  "nudge_head": "90dace0e69553b3cd9e32606cd9438705f233447",
+  "nudge_id": "dfc7"
+ }
+}

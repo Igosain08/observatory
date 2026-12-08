@@ -1,0 +1,10 @@
+Merge check onto main                                          
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━┓
+┃ Task     ┃ Branch       ┃ Result ┃ Files     ┃ Outside owns ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━┩
+│ core     │ obs/core     │ merged │ 6 changed │ -            │
+│ transfer │ obs/transfer │ merged │ 4 changed │ -            │
+│ cli      │ obs/cli      │ merged │ 4 changed │ -            │
+└──────────┴──────────────┴────────┴───────────┴──────────────┘
+Tests: passed (python3 -m unittest -q)
+Merge check passed.

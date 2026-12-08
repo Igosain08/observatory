@@ -1,0 +1,4 @@
+{"ts": "2026-12-08T01:45:03.270Z", "agent": "store-api", "event": "launched", "branch": "obs/store-api", "worktree": "~/projects/obs-demo-obs-store-api", "pane": "%0"}
+{"ts": "2026-12-08T01:45:03.271Z", "agent": "export", "event": "launched", "branch": "obs/export", "worktree": "~/projects/obs-demo-obs-export", "pane": "%1"}
+{"ts": "2026-12-08T01:45:03.271Z", "agent": "cli", "event": "launched", "branch": "obs/cli", "worktree": "~/projects/obs-demo-obs-cli", "pane": "%2"}
+{"ts": "2026-12-08T01:46:10.697Z", "agent": "store-api", "event": "continue", "id": "dfc7", "n": 1}

@@ -1,0 +1,28 @@
+{
+ "agent": "cli",
+ "session_id": "<session-id>",
+ "prev_session_id": null,
+ "state": "idle",
+ "state_at": "2026-12-08T01:45:57.873Z",
+ "hook_at": "2026-12-08T01:46:57.907Z",
+ "ctx_pct": 5,
+ "ctx_tokens": 49325,
+ "ctx_size": 1000000,
+ "ctx_at": "2026-12-08T01:52:11.168Z",
+ "tokens_base": 40754,
+ "cleared_at": null,
+ "last_prompt_tag": "start",
+ "last_prompt_at": "2026-12-08T01:45:06.149Z",
+ "reads": {},
+ "fails": {
+  "cat .gitignore; git check-ignore -v .work/STATUS.md": 1
+ },
+ "relay": {
+  "phase": "none",
+  "id": null,
+  "since": null,
+  "count": 0,
+  "last": null,
+  "last_ok": null
+ }
+}

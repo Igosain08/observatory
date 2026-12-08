@@ -1,0 +1,127 @@
+goal: 'add three things: tags, search, per-note revision history and an undo endpoint in the
+  store and API; a Markdown export module for all notes; and a command-line tool to list,
+  search and export notes'
+base: main
+test_command: python3 -m unittest -q
+tasks:
+- name: store-api
+  branch: obs/store-api
+  goal: 'Add tags, search, per-note revision history and undo to the store, and expose them
+    in the HTTP API. Note gains a ''tags'' field (list[str], default []); to_dict includes
+    it and from_dict defaults it to []. NoteStore.add(title, body='''', tags=None) and NoteStore.update(note_id,
+    title=None, body=None, tags=None) accept tags. Tags are stripped and lowercased, empty
+    ones are dropped, duplicates are removed, and the result is stored sorted. NoteStore.search(query='''',
+    tag=None) -> list[Note] returns notes whose title or body contains query (case-insensitive
+    substring; an empty query matches everything), keeps only notes carrying tag when tag
+    is given, and orders the result by id. Each successful update() first saves the note''s
+    previous state as a revision. NoteStore.history(note_id) -> list[dict] returns the revisions
+    oldest first, each {''title'', ''body'', ''tags'', ''saved_at''}, where saved_at is a
+    UTC ''YYYY-MM-DDTHH:MM:SSZ'' string. NoteStore.undo(note_id) -> Note pops the newest revision
+    and restores title/body/tags from it without recording a new revision, so repeated undos
+    walk further back. undo raises NotFound for an unknown note and ValueError(''nothing to
+    undo'') when there is no history. delete() drops the note''s history. The JSON file becomes
+    {''notes'': [...], ''history'': {''<id>'': [...]}}, and loading still works for old files
+    that have no ''history'' key and no ''tags''. In the API, POST /notes and PUT /notes/<id>
+    accept ''tags'' (a JSON list of strings, otherwise 400). GET /notes accepts query parameters
+    q and tag (read from QUERY_STRING) and uses store.search. GET /notes/<id>/history returns
+    200 with the history list. POST /notes/<id>/undo returns 200 with the restored note, 400
+    when there is nothing to undo and 404 for an unknown note. Update the docstring in notes/api.py
+    and docs/api.md to match.'
+  owns:
+  - notes/models.py
+  - notes/store.py
+  - notes/api.py
+  - docs/api.md
+  - tests/test_store.py
+  - tests/test_api.py
+  reads:
+  - notes/server.py
+  - CLAUDE.md
+  done_when: '`python3 -m unittest -q` passes in under a few seconds, with new tests in tests/test_store.py
+    covering: tag normalization; search by query and by tag; history recorded on update; undo
+    restoring the previous state, repeated undo, and ValueError on empty history; history
+    persisted to and reloaded from a file; and loading an old-format file that has no tags
+    or history. New tests in tests/test_api.py cover: creating with tags; GET /notes?q=...&tag=...;
+    GET /notes/<id>/history; and POST /notes/<id>/undo returning 200, 400 and 404. docs/api.md
+    lists every route in notes/api.py.'
+  depends_on: []
+- name: export
+  branch: obs/export
+  goal: 'Add notes/export.py, a Markdown export of all notes. Public interface: render_note(note)
+    -> str, export_markdown(notes) -> str and export_to_file(notes, path) -> None (writes
+    UTF-8). export_markdown takes any iterable of Note-like objects and renders them in the
+    order given. The document starts with ''# Notes''. Each note becomes a section headed
+    ''## <title>'', followed by a metadata line with id and created_at, then a ''Tags: a,
+    b'' line only when the note has tags, then the body. Sections are separated by blank lines.
+    An empty iterable gives just the header. Read tags with getattr(note, ''tags'', []) so
+    the module works before and after the store-api change. Standard library only.'
+  owns:
+  - notes/export.py
+  - tests/test_export.py
+  reads:
+  - notes/models.py
+  - notes/store.py
+  done_when: '`python3 -m unittest -q` passes, and tests/test_export.py checks: rendering
+    of a plain Note from notes.models; rendering of a stand-in object (for example types.SimpleNamespace)
+    that has a tags list, including the ''Tags:'' line; the empty-input output; that notes
+    keep the order given; and that export_to_file writes the same text as export_markdown
+    to a temporary file.'
+  depends_on: []
+- name: cli
+  branch: obs/cli
+  goal: 'Add a command-line tool in notes/cli.py, runnable as `python3 -m notes.cli`. Usage:
+    `python3 -m notes.cli [--file PATH] list | search QUERY [--tag TAG] | export [-o PATH]`.
+    --file defaults to notes.json. Entry point: main(argv: list[str] | None = None, store=None,
+    out=None) -> int, where store defaults to NoteStore(file) and out defaults to sys.stdout.
+    ''list'' prints one line per note: ''<id>  <title>'', with '' [tag1, tag2]'' appended
+    when the note has tags (read them with getattr(note, ''tags'', [])). ''search'' calls
+    store.search(query, tag=tag) and prints matches in the same format. ''export'' calls notes.export.export_markdown(store.list())
+    and writes the result to stdout, or to the -o path through notes.export.export_to_file.
+    Import notes.export lazily inside the export command so the module loads before the export
+    branch is merged. Exit code is 0 on success; argparse handles usage errors (exit 2). Also
+    update README.md to document the CLI and the new notes/export.py and notes/cli.py modules.'
+  owns:
+  - notes/cli.py
+  - tests/test_cli.py
+  - README.md
+  reads:
+  - notes/store.py
+  - notes/models.py
+  - notes/export.py
+  done_when: '`python3 -m unittest -q` passes, and tests/test_cli.py drives main() with an
+    io.StringIO as out and checks: list output with a real NoteStore; list output with tags,
+    using a stand-in store whose notes carry tags; search, using a stand-in store that has
+    a search(query, tag=None) method and records its arguments; and export to stdout and to
+    a -o temporary file, using a stand-in ''notes.export'' module installed with unittest.mock.patch.dict(sys.modules,
+    ...) that provides export_markdown and export_to_file. `python3 -m notes.cli --help` exits
+    0.'
+  depends_on:
+  - store-api
+  - export
+warnings:
+- 'Note model (owned by store-api): Note.tags is a list[str], default [], normalized (stripped,
+  lowercased, de-duplicated, sorted) and included in to_dict(). The export and cli tasks must
+  read it with getattr(note, ''tags'', []) so they work on main before the merge.'
+- 'Store search (owned by store-api): NoteStore.search(query: str = '''', tag: str | None
+  = None) -> list[Note]. Case-insensitive substring match on title or body; results are filtered
+  by tag when given and ordered by id. The cli task calls exactly store.search(query, tag=tag)
+  and tests it against a stand-in store until the merge.'
+- 'Store history and undo (owned by store-api): NoteStore.history(note_id) -> list[dict] (oldest
+  first; keys title, body, tags, saved_at) and NoteStore.undo(note_id) -> Note. undo raises
+  NotFound for an unknown id and ValueError when there is nothing to undo. Only update() records
+  revisions; undo does not. The API maps ValueError to 400 and NotFound to 404.'
+- 'Export interface (owned by export): notes.export.export_markdown(notes: Iterable) -> str
+  and notes.export.export_to_file(notes: Iterable, path: str) -> None. The cli task must import
+  notes.export lazily, inside the export command, and stub it in tests via sys.modules. Changing
+  these names or signatures breaks the cli after the merge.'
+- 'JSON file format (owned by store-api): {''notes'': [...], ''history'': {''<id>'': [...]}}.
+  The loader must accept old files that have no ''history'' key and no ''tags'' field. The
+  CLI reads the same file only through NoteStore, never by parsing JSON itself.'
+- 'API routes (owned by store-api): GET /notes?q=&tag= (the query is read from environ[''QUERY_STRING''],
+  not PATH_INFO), GET /notes/<id>/history, POST /notes/<id>/undo. The new path regexes must
+  not break the existing ^/notes/(\d+)$ routes. docs/api.md must be updated in the same branch,
+  per CLAUDE.md.'
+- README.md is owned by cli. It should describe the CLI and both new modules (notes/export.py,
+  notes/cli.py). store-api documents its changes only in docs/api.md and must not edit README.md.
+- 'All tasks: standard library only, no new dependencies, and tests must stay fast. Don''t
+  use a real HTTP server or subprocess calls in tests; drive main() and the WSGI app directly.'

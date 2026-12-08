@@ -1,0 +1,101 @@
+[1A[2K[3mPlan: add three things: in the store and API, tags, search with ranking, per-note revision history with undo and redo endpoints, pinned and [0m
+[3marchived notes, and sorted, paginated listing; export and import modules for Markdown and CSV export and JSON import with validation; and a [0m
+[3mcommand-line tool with list, search, show, history, undo, export and import commands                                                        [0m
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃[1m [0m[1mTask    [0m[1m [0m┃[1m [0m[1mBranch      [0m[1m [0m┃[1m [0m[1mOwns                  [0m[1m [0m┃[1m [0m[1mReads            [0m[1m [0m┃[1m [0m[1mDepends on[0m[1m [0m┃[1m [0m[1mDone when                                           [0m[1m [0m┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ core     │ obs/core     │ notes/models.py        │ CLAUDE.md         │            │ `python3 -m unittest -q` passes in well under a few  │
+│          │              │ notes/store.py         │ notes/__init__.py │            │ seconds, the existing tests still pass, and there    │
+│          │              │ notes/api.py           │                   │            │ are new tests for: tags on add/update and the tag    │
+│          │              │ notes/server.py        │                   │            │ filter; pinned notes listed first; archived notes    │
+│          │              │ docs/api.md            │                   │            │ hidden unless include_archived=True;                 │
+│          │              │ tests/test_store.py    │                   │            │ sort/order/offset/limit and a ValueError for a bad   │
+│          │              │ tests/test_api.py      │                   │            │ sort key; search ranking (a title match beats a      │
+│          │              │                        │                   │            │ body-only match, ties broken by id, ValueError on an │
+│          │              │                        │                   │            │ empty query); history/undo/redo, including redo      │
+│          │              │                        │                   │            │ being discarded after a new update and ValueError    │
+│          │              │                        │                   │            │ when there is nothing to undo or redo; history       │
+│          │              │                        │                   │            │ surviving a save and reload; a store file in the old │
+│          │              │                        │                   │            │ format still loading; and every new API route,       │
+│          │              │                        │                   │            │ documented in docs/api.md.                           │
+│ transfer │ obs/transfer │ notes/export.py        │ notes/models.py   │ core       │ `python3 -m unittest -q` passes in this worktree.    │
+│          │              │ notes/importer.py      │ notes/store.py    │            │ tests/test_export.py checks Markdown and CSV output, │
+│          │              │ tests/test_export.py   │ CLAUDE.md         │            │ including commas, quotes and newlines in bodies,     │
+│          │              │ tests/test_importer.py │                   │            │ tags joined with ';', and notes without the new      │
+│          │              │                        │                   │            │ fields. Its stand-in notes are simple objects with a │
+│          │              │                        │                   │            │ to_dict() method, so it does not need the core       │
+│          │              │                        │                   │            │ branch. tests/test_importer.py checks that both a    │
+│          │              │                        │                   │            │ bare list and {"notes": [...]} are accepted; that    │
+│          │              │                        │                   │            │ invalid JSON, a non-list, a missing or empty title,  │
+│          │              │                        │                   │            │ a wrong-typed body, tags, pinned or archived, and an │
+│          │              │                        │                   │            │ unknown key are each rejected with                   │
+│          │              │                        │                   │            │ ImportValidationError naming the index and field;    │
+│          │              │                        │                   │            │ that id, created_at and updated_at are ignored; and  │
+│          │              │                        │                   │            │ that nothing is added when any item is invalid. It   │
+│          │              │                        │                   │            │ uses a fake store that records add(title, body,      │
+│          │              │                        │                   │            │ tags=..., pinned=..., archived=...) calls.           │
+│ cli      │ obs/cli      │ notes/cli.py           │ notes/store.py    │ core       │ `python3 -m unittest -q` passes in this worktree.    │
+│          │              │ notes/__main__.py      │ notes/models.py   │ transfer   │ tests/test_cli.py calls main() with an injected fake │
+│          │              │ tests/test_cli.py      │ notes/export.py   │            │ store that implements the agreed NoteStore interface │
+│          │              │ README.md              │ notes/importer.py │            │ (list, search, get, history, undo, add) and with     │
+│          │              │                        │ CLAUDE.md         │            │ io.StringIO for out and err. It covers each of the   │
+│          │              │                        │                   │            │ seven commands, exit code 1 with a message for an    │
+│          │              │                        │                   │            │ unknown note id and for 'nothing to undo', and exit  │
+│          │              │                        │                   │            │ code 2 for a bad command. The export and import      │
+│          │              │                        │                   │            │ commands are tested by patching                      │
+│          │              │                        │                   │            │ sys.modules['notes.export'] and                      │
+│          │              │                        │                   │            │ sys.modules['notes.importer'] with stub modules that │
+│          │              │                        │                   │            │ have the agreed functions. This works because cli.py │
+│          │              │                        │                   │            │ imports those modules lazily, inside the command     │
+│          │              │                        │                   │            │ handlers.                                            │
+└──────────┴──────────────┴────────────────────────┴───────────────────┴────────────┴──────────────────────────────────────────────────────┘
+Base: main   Tests: python3 -m unittest -q
+[33mwarning:[0m Note model [1m([0mcore owns notes/models.py[1m)[0m: fields are id:int, title:str, body:[33mstr[0m=[32m''[0m, created_at:[33mstr[0m=[32m''[0m, updated_at:[33mstr[0m=[32m''[0m, 
+tags:[33mlist[0m=[1m[[0m[1m][0m [1m([0muse [1;35mfield[0m[1m([0m[33mdefault_factory[0m=[35mlist[0m[1m)[0m[1m)[0m, pinn[1;92med:[0m[1;92mb[0m[33mool[0m=[3;91mFalse[0m, archiv[1;92med:[0m[1;92mb[0m[33mool[0m=[3;91mFalse[0m. [1;35mto_dict[0m[1m([0m[1m)[0m returns all of them; [1;35mfrom_dict[0m[1m([0m[1m)[0m defaults 
+any missing new field. Timestamps use the format [32m'%Y-%m-%dT%H:%M:%SZ'[0m [1m([0mUTC[1m)[0m. Tags are stripped, lowercased, de-duplicated and kept in sorted
+order.
+[33mwarning:[0m NoteStore interface [1m([0mcore owns notes/store.py; transfer and cli code against it[1m)[0m. [1;35madd[0m[1m([0mtitle, [33mbody[0m=[32m''[0m, *, [33mtags[0m=[3;35mNone[0m, [33mpinned[0m=[3;91mFalse[0m, 
+[33marchived[0m=[3;91mFalse[0m[1m)[0m -> Note. [1;35mupdate[0m[1m([0mnote_id, [33mtitle[0m=[3;35mNone[0m, [33mbody[0m=[3;35mNone[0m, *, [33mtags[0m=[3;35mNone[0m, [33mpinned[0m=[3;35mNone[0m, [33marchived[0m=[3;35mNone[0m[1m)[0m -> Note: records a new revision 
+and sets updated_at. [1;35mlist[0m[1m([0m*, [33mtag[0m=[3;35mNone[0m, [33minclude_archived[0m=[3;91mFalse[0m, [33msort[0m=[32m'id'[0m, [33morder[0m=[32m'asc'[0m, [33moffset[0m=[1;36m0[0m, [33mlimit[0m=[3;35mNone[0m[1m)[0m -> list[1m[[0mNote[1m][0m: pinned notes 
+come first, then notes ordered by the sort key; sort is one of id|title|created_at|updated_at and order is asc|desc, anything else raises 
+ValueError; offset/limit apply after sorting and must be non-negative or raise ValueError. With no arguments, [1;35mlist[0m[1m([0m[1m)[0m returns all 
+non-archived notes sorted by id. [1;35msearch[0m[1m([0mquery, *, [33mtag[0m=[3;35mNone[0m, [33minclude_archived[0m=[3;91mFalse[0m, [33mlimit[0m=[3;35mNone[0m[1m)[0m -> list[1m[[0mNote[1m][0m: best match first; each 
+case-insensitive term occurrence scores [1;36m3[0m in the title, [1;36m2[0m in a tag and [1;36m1[0m in the body; notes scoring [1;36m0[0m are excluded; ties are broken by id 
+ascending; an empty or blank query raises ValueError. [1;35mget[0m[1m([0mnote_id[1m)[0m and [1;35mdelete[0m[1m([0mnote_id[1m)[0m are unchanged, and [1;35mNotFound[0m[1m([0mKeyError[1m)[0m is raised for 
+unknown ids.
+[33mwarning:[0m Revision history [1m([0mcore[1m)[0m: [1;35mhistory[0m[1m([0mnote_id[1m)[0m -> list, oldest first. The first entry is the state created by [1;35madd[0m[1m([0m[1m)[0m, and there is one 
+more entry per [1;35mupdate[0m[1m([0m[1m)[0m. Each dict has keys rev [1m([0m[1;36m1[0m-based int[1m)[0m, at [1m([0mtimestamp[1m)[0m, title, body, tags, pinned, archived, current [1m([0mbool; exactly 
+one entry is [3;92mTrue[0m[1m)[0m. [1;35mundo[0m[1m([0mnote_id[1m)[0m -> Note moves the current pointer back one entry and restores that state; [1;35mredo[0m[1m([0mnote_id[1m)[0m -> Note moves it 
+forward one entry. Neither creates a new entry. An [1;35mupdate[0m[1m([0m[1m)[0m made after undo discards the entries after the current one. undo with no earlier
+entry raises [1;35mValueError[0m[1m([0m[32m'nothing to undo'[0m[1m)[0m, and redo with no later entry raises [1;35mValueError[0m[1m([0m[32m'nothing to redo'[0m[1m)[0m. [1;35mdelete[0m[1m([0m[1m)[0m drops the note's 
+history. History is saved in the store file as [1m{[0m[32m"notes"[0m: [1m[[0m[33m...[0m[1m][0m, [32m"history"[0m: [1m{[0m[32m"[0m[32m<[0m[32mid[0m[32m>"[0m[39m: [0m[1;39m{[0m[32m"revisions"[0m[39m: [0m[1;39m[[0m[33m...[0m[1;39m][0m[39m, [0m[32m"current"[0m[39m: <index[0m[1m>[0m[1m}[0m[1m}[0m[1m}[0m, and a file 
+without a [32m'history'[0m key must load, with one revision created per note.
+[33mwarning:[0m API [1m([0mcore owns notes/api.py and docs/api.md[1m)[0m. GET [35m/[0m[95mnotes[0m accepts ?[33mtag[0m=&[33msort[0m=&[33morder[0m=&[33moffset[0m=&[33mlimit[0m=&[33marchived[0m=[1;36m1[0m and still returns a 
+JSON list of note objects, so existing clients and tests keep working. GET [35m/[0m[95msearch[0m?[33mq[0m=[33m...[0m&[33mtag[0m=&[33mlimit[0m= returns a JSON list of notes, best 
+match first. GET [35m/notes/[0m[1m<[0m[1;95mid[0m[39m>[0m[35m/[0m[95mhistory[0m[39m returns the history list. POST [0m[35m/notes/[0m[39m<id>[0m[35m/[0m[95mundo[0m[39m and POST [0m[35m/notes/[0m[39m<id>[0m[35m/[0m[95mredo[0m[39m return the restored note with[0m
+[39mstatus [0m[1;36m200[0m[39m. A ValueError [0m[1;39m([0m[39mincluding [0m[32m'nothing to undo'[0m[1;39m)[0m[39m maps to [0m[1;36m400[0m[39m, and NotFound maps to [0m[1;36m404[0m[39m. POST [0m[35m/[0m[95mnotes[0m[39m and PUT [0m[35m/notes/[0m[39m<id[0m[1m>[0m accept tags [1m([0ma
+list of strings[1m)[0m, pinned [1m([0mbool[1m)[0m and archived [1m([0mbool[1m)[0m, and wrong types give [1;36m400[0m. Every route change must be reflected in docs/api.md in the 
+same branch.
+[33mwarning:[0m Export [1m([0mtransfer owns notes/export.py[1m)[0m: [1;35mto_markdown[0m[1m([0mnotes: Iterable[1m[[0mNote[1m][0m[1m)[0m -> str and [1;35mto_csv[0m[1m([0mnotes: Iterable[1m[[0mNote[1m][0m[1m)[0m -> str. Both 
+read fields through [1;35mnote.to_dict[0m[1m([0m[1m)[0m with [1;35m.get[0m[1m([0m[1m)[0m defaults, so they work with notes that lack the new fields. Markdown output: one [32m'## [0m[32m<[0m[32mtitle[0m[32m>[0m[32m'[0m
+section per note in the order given, followed by a metadata line [1m([0m[32m'Tags: a, b'[0m, plus [32m'Pinned'[0m and/or [32m'Archived'[0m when true[1m)[0m and then the 
+body. CSV output uses csv.writer with header id,title,body,tags,pinned,archived,created_at,updated_at; tags are joined with [32m';'[0m and booleans
+are written as true/false.
+[33mwarning:[0m Import [1m([0mtransfer owns notes/importer.py; the module is not called import.py because [32m'import'[0m is a keyword[1m)[0m. It defines class 
+[1;35mImportValidationError[0m[1m([0mValueError[1m)[0m with an .errors: list attribute. [1;35mparse_json[0m[1m([0mtext: str[1m)[0m -> list accepts either a JSON list or an object 
+with a [32m'notes'[0m list. Each item must be an object with a non-empty string title and may have body [1m([0mstr[1m)[0m, tags [1m([0mlist of str[1m)[0m, pinned [1m([0mbool[1m)[0m 
+and archived [1m([0mbool[1m)[0m. The keys id, created_at, updated_at, and also [32m'history'[0m at the top level, are accepted and ignored. Any other key is an
+error. All errors are collected before raising. [1;35mimport_json[0m[1m([0mstore, text[1m)[0m -> list[1m[[0mNote[1m][0m calls parse_json first and only then calls 
+[1;35mstore.add[0m[1m([0mtitle, body, [33mtags[0m=[33m...[0m, [33mpinned[0m=[33m...[0m, [33marchived[0m=[33m...[0m[1m)[0m for each item, so ids are reassigned. This lets the store's own file, or an 
+export run through JSON, be imported again.
+[33mwarning:[0m CLI [1m([0mcli owns notes/cli.py and notes/__main__.py; __main__ just calls [1;35mcli.main[0m[1m([0m[1m)[0m[1m)[0m. cli.py must import notes.export and 
+notes.importer inside the export and import handlers, not at module top level, so the cli worktree can test with stubs before the transfer 
+branch is merged. It imports NoteStore and NotFound from notes.store at the top level, since those exist on main. Output formats are up to 
+the cli task but should be plain text. [32m'list'[0m prints one line per note: [32m'[0m[32m<[0m[32mid[0m[32m>  [0m[32m[[0m[32mP[0m[32m][0m[32m[[0m[32mA[0m[32m][0m[32m <title[0m[32m>[0m[32m  #tag1 #tag2'[0m.
+[33mwarning:[0m README.md is owned by cli, which documents the CLI and the new export/importer modules. core documents the API changes only in 
+docs/api.md, and transfer does not edit README.md.
+[33mwarning:[0m Merge order should be core, then transfer, then cli. After merging, run `python3 -m unittest -q` and a real smoke test against a 
+temporary file: `python3 -m notes.cli --file [35m/tmp/[0m[95mn.json[0m import [1m<[0m[1;95mfile[0m[1m>[0m`, then `list`, `search`, `undo` and `export --format csv`. This 
+checks the parts that each task only tested against stand-ins.
+
+Wrote .obs/plan.yaml. Edit it if needed, then run `obs launch`.

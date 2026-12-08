@@ -1,0 +1,13 @@
+{"ts": "2026-12-08T01:58:01.095Z", "agent": "core", "event": "launched", "branch": "obs/core", "worktree": "~/projects/obs-demo-obs-core", "pane": "%0"}
+{"ts": "2026-12-08T01:58:01.095Z", "agent": "transfer", "event": "launched", "branch": "obs/transfer", "worktree": "~/projects/obs-demo-obs-transfer", "pane": "%1"}
+{"ts": "2026-12-08T01:58:01.095Z", "agent": "cli", "event": "launched", "branch": "obs/cli", "worktree": "~/projects/obs-demo-obs-cli", "pane": "%2"}
+{"ts": "2026-12-08T01:58:26.159Z", "agent": "transfer", "event": "continue", "id": "2b65", "n": 1}
+{"ts": "2026-12-08T01:58:31.199Z", "agent": "cli", "event": "continue", "id": "d351", "n": 1}
+{"ts": "2026-12-08T01:58:47.325Z", "agent": "core", "event": "continue", "id": "1619", "n": 1}
+{"ts": "2026-12-08T01:59:01.484Z", "agent": "cli", "event": "continue", "id": "97bf", "n": 1}
+{"ts": "2026-12-08T01:59:14.555Z", "agent": "core", "event": "relay_start", "id": "d79e", "reason": "soft+commit", "tokens_before": 56784, "ctx_pct": 6}
+{"ts": "2026-12-08T01:59:21.631Z", "agent": "core", "event": "handoff_ok", "id": "d79e", "status_bytes": 1417}
+{"ts": "2026-12-08T01:59:21.905Z", "agent": "core", "event": "cleared"}
+{"ts": "2026-12-08T01:59:23.654Z", "agent": "core", "event": "resumed", "id": "d79e"}
+{"ts": "2026-12-08T01:59:25.668Z", "agent": "core", "event": "relay_done", "id": "d79e", "tokens_before": 56784, "tokens_after": 42747}
+{"ts": "2026-12-08T01:59:59.031Z", "agent": "core", "event": "continue", "id": "2e9d", "n": 1}

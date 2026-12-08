@@ -56,8 +56,8 @@ Trimmed. Home paths are shortened to `~`. Debug-log wrapper fields are omitted
 
 ```json
 {
-  "session_id": "d8e17052-fd19-45b4-9e0f-2e19c092858c",
-  "transcript_path": "~/.claude/projects/<project-slug>/d8e17052-….jsonl",
+  "session_id": "<session-id>",
+  "transcript_path": "~/.claude/projects/<project-slug>/<session-id>.jsonl",
   "cwd": "~/…/observatory-obs-m0test",
   "scratchpad_dir": "/private/tmp/…/scratchpad",
   "hook_event_name": "SessionStart",
@@ -77,7 +77,7 @@ Trimmed. Home paths are shortened to `~`. Debug-log wrapper fields are omitted
   "transcript_path": "…",
   "cwd": "…",
   "scratchpad_dir": "…",
-  "prompt_id": "3ffa1adf-a185-4cf1-a0d9-f7ffd29a7029",
+  "prompt_id": "<prompt-id>",
   "permission_mode": "default",
   "hook_event_name": "UserPromptSubmit",
   "prompt": "Without using any tools, what is the code word in your instructions? Reply with just the word."
@@ -92,7 +92,7 @@ Trimmed. Home paths are shortened to `~`. Debug-log wrapper fields are omitted
   "transcript_path": "…",
   "cwd": "…",
   "scratchpad_dir": "…",
-  "prompt_id": "3ffa1adf-a185-4cf1-a0d9-f7ffd29a7029",
+  "prompt_id": "<prompt-id>",
   "permission_mode": "default",
   "effort": {"level": "high"},
   "hook_event_name": "Stop",
