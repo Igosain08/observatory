@@ -1,0 +1,19 @@
+{
+ "by_model": {
+  "claude-opus-5-5": {
+   "calls": 4,
+   "input": 8,
+   "cache_write": 14726,
+   "cache_read": 85327,
+   "output": 5677
+  }
+ },
+ "calls": 4,
+ "input": 8,
+ "cache_write": 14726,
+ "cache_read": 85327,
+ "output": 5677,
+ "tokens": 105738,
+ "cost_usd": 0.2,
+ "prices_checked": "2026-11-03"
+}
