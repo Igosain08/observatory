@@ -1,0 +1,4 @@
+{"ts": "2026-12-08T22:35:41.031Z", "agent": "core", "event": "launched", "branch": "obs/core", "worktree": "/Users/ishaangosain/projects/obs-eval/small-C1-obs-core", "pane": "%0"}
+{"ts": "2026-12-08T22:35:41.031Z", "agent": "numeric", "event": "launched", "branch": "obs/numeric", "worktree": "/Users/ishaangosain/projects/obs-eval/small-C1-obs-numeric", "pane": "%1"}
+{"ts": "2026-12-08T22:35:41.031Z", "agent": "strings", "event": "launched", "branch": "obs/strings", "worktree": "/Users/ishaangosain/projects/obs-eval/small-C1-obs-strings", "pane": "%2"}
+{"ts": "2026-12-08T22:36:09.237Z", "agent": "numeric", "event": "continue", "id": "bcd3", "n": 1}

@@ -1,0 +1,10 @@
+# Comparison results
+
+One row per run, never averaged. Built by `eval/report.py`; the rules are in
+[eval/PROTOCOL.md](../../eval/PROTOCOL.md). Cost is the agents' tokens at API
+prices and leaves out the planner's one-off cost (in each summary.json).
+
+| Size | Cond | Run | Agents | Wall (min) | Final score % | 50% at (min) | 80% at | 95% at | Tokens | Cost $ | Peak ctx | Relays | Compactions | Interventions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| small | A | 1 | 1 | 1.5 | 99.4 | 0.5 | 0.5 | 0.9 | 439,299 | 0.2 | 52,488 | 0 | 0 | 0 |
+| small | C | 1 | 3 | 0.7 | 99.4 | 0.6 | 0.6 | 0.6 | 783,087 | 0.37 | 47,691 | 0 | 0 | 0 |

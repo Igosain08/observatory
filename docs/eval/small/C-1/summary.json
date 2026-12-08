@@ -1,0 +1,42 @@
+{
+ "size": "small",
+ "cond": "C",
+ "run": 1,
+ "agents": 3,
+ "claude_versions": [
+  "2.1.304"
+ ],
+ "start": 1796769341.031,
+ "end": 1796769384,
+ "wall_min": 0.7,
+ "final_score": 99.4,
+ "final_passed": 348,
+ "final_total": 350,
+ "final_conflicts": "",
+ "commits": 4,
+ "t50_min": 0.6,
+ "t80_min": 0.6,
+ "t95_min": 0.6,
+ "tokens": 783087,
+ "calls": 18,
+ "cost_usd": 0.37,
+ "cost_with_planner_usd": 0.57,
+ "peak_context": 47691,
+ "peak_context_by_agent": {
+  "root": 0,
+  "core": 47691,
+  "numeric": 44429,
+  "strings": 45173
+ },
+ "relays": 0,
+ "relay_reasons": [],
+ "compactions": 0,
+ "continues": 1,
+ "interventions": 0,
+ "intervention_counts": {
+  "user prompts": 0,
+  "permission prompts": 0,
+  "stalls": 0,
+  "failed relays": 0
+ }
+}

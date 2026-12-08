@@ -1,0 +1,3 @@
+{"ts": "2026-12-08T22:33:50.802Z", "agent": "solo", "event": "launched", "branch": "obs/solo", "worktree": "/Users/ishaangosain/projects/obs-eval/small-A1-obs-solo", "pane": "%0"}
+{"ts": "2026-12-08T22:34:29.653Z", "agent": "solo", "event": "continue", "id": "4d70", "n": 1}
+{"ts": "2026-12-08T22:34:59.983Z", "agent": "solo", "event": "continue", "id": "b9af", "n": 1}

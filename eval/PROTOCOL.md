@@ -128,4 +128,11 @@ no re-sizing: if it misses the targets, that is reported as it is.
 
 ## Deviations
 
-None yet.
+- **Permission mode (small runs).** Every agent pane showed Claude Code's "auto
+  mode" (2.1.304's default here; not set in any settings file), so few or no
+  permission prompts could appear. It applied to A and C alike and was left as it
+  was. No `waiting` events were logged in either small run.
+- **Launch PATH.** The runs were launched with `/opt/homebrew/bin` first in PATH,
+  so the panes ran the pinned 2.1.304 rather than the auto-updating install in
+  `~/.local/bin` (2.1.340 on the day). The transcripts confirm 2.1.304 for every
+  agent session.

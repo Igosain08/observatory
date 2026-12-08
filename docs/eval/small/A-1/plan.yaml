@@ -1,0 +1,105 @@
+goal: Implement jsonschema_lite.validate for every keyword in README.md's Scope, so that python3
+  examples/run.py passes
+base: main
+test_command: python3 examples/run.py
+tasks:
+- name: solo
+  branch: obs/solo
+  goal: 'Do these parts in order; each is one or more steps:
+
+    1. Build the validate() dispatcher and the keywords that are not about numbers or strings.
+    validate(instance, schema) returns the schema itself when it is True or False. For a dict
+    schema, it runs every recognised keyword and ignores the rest. Recognised keywords come
+    from a registry made of the core keywords plus the KEYWORDS dicts in jsonschema_lite/_numeric.py
+    and jsonschema_lite/_strings.py. Those two modules are imported with a guard that skips
+    only a ModuleNotFoundError for that exact module name. Add JSON-semantics helpers in jsonschema_lite/_json.py:
+    is_number (int or float but not bool), is_integer (an int that is not bool, or a float
+    with is_integer()), and json_equal (deep equality where 1 == 1.0 but True != 1 and False
+    != 0, recursing through lists and dicts). Implement these keywords in jsonschema_lite/_core.py:
+    type (a single string or a list; types null, boolean, integer, number, string, array,
+    object; 1.0 counts as integer), enum, const, minItems, maxItems, uniqueItems (using json_equal),
+    minProperties, maxProperties and required. Array keywords apply only to lists and object
+    keywords only to dicts; any other instance passes them. validate must never raise for
+    a valid in-scope schema. (done when: `python3 -m unittest discover -s tests` passes. tests/test_core.py
+    covers: boolean schemas; every type, including 1.0 as integer and bool not being a number;
+    enum and const with 1 vs 1.0 and true vs 1 plus nested lists and dicts; uniqueItems; min/max
+    Items and Properties; required; unknown keywords being ignored; and validate working when
+    _numeric and _strings are absent. When `python3 examples/run.py` runs in this worktree,
+    the only failing cases are ones whose schema uses minimum, maximum, exclusiveMinimum,
+    exclusiveMaximum, multipleOf, minLength, maxLength or pattern.)
+
+    2. Create jsonschema_lite/_numeric.py exporting KEYWORDS, a dict mapping minimum, maximum,
+    exclusiveMinimum, exclusiveMaximum and multipleOf to functions fn(instance, value) ->
+    bool. Each keyword applies only when the instance is an int or float and not a bool; any
+    other instance returns True. exclusiveMinimum and exclusiveMaximum take numbers, as in
+    draft 2020-12. multipleOf must be exact for floats (for example 0.3 is a multiple of 0.1,
+    and 0.0075 of 0.0001) and for very large ints. Use fractions.Fraction or decimal so that
+    it never raises, including on huge values or overflow. Keep the module self-contained:
+    do not import from other jsonschema_lite modules. (done when: `python3 -m unittest discover
+    -s tests` passes. tests/test_numeric.py imports jsonschema_lite._numeric directly and
+    checks every KEYWORDS function on these cases: boundary values (equal passes for minimum,
+    fails for exclusiveMinimum); int versus float; booleans and non-numbers passing untouched;
+    float multipleOf such as 0.3 against 0.1 and 0.0075 against 0.0001; integer multipleOf;
+    and a very large number against a small multipleOf without raising.)
+
+    3. Create jsonschema_lite/_strings.py exporting KEYWORDS, a dict mapping minLength, maxLength
+    and pattern to functions fn(instance, value) -> bool. Each keyword applies only when the
+    instance is a str; any other instance returns True. Length counts Unicode code points,
+    which is len() on a str, so astral characters such as emoji count as 1. pattern is an
+    unanchored ECMA-262-style regex matched with re.search, not re.match. Translate or flag
+    it as needed so that it is close to ECMA semantics: \d and \w are ASCII-only. Compile
+    with a cache. If a pattern will not compile, the function must not raise; treat that pattern
+    as matching. Keep the module self-contained: do not import from other jsonschema_lite
+    modules. (done when: `python3 -m unittest discover -s tests` passes. tests/test_strings.py
+    imports jsonschema_lite._strings directly and checks: minLength and maxLength at the boundaries;
+    an emoji or other non-BMP character counting as length 1; non-strings passing untouched;
+    pattern being unanchored ("a+" matches "xxaayy"); anchored patterns; and \d not matching
+    non-ASCII digits.)'
+  owns:
+  - jsonschema_lite/__init__.py
+  - jsonschema_lite/_core.py
+  - jsonschema_lite/_json.py
+  - jsonschema_lite/_numeric.py
+  - jsonschema_lite/_strings.py
+  - tests/test_core.py
+  - tests/test_numeric.py
+  - tests/test_strings.py
+  reads:
+  - README.md
+  - examples/cases.json
+  - examples/run.py
+  done_when: 'every part''s done-when holds: `python3 -m unittest discover -s tests` passes.
+    tests/test_core.py covers: boolean schemas; every type, including 1.0 as integer and bool
+    not being a number; enum and const with 1 vs 1.0 and true vs 1 plus nested lists and dicts;
+    uniqueItems; min/max Items and Properties; required; unknown keywords being ignored; and
+    validate working when _numeric and _strings are absent. When `python3 examples/run.py`
+    runs in this worktree, the only failing cases are ones whose schema uses minimum, maximum,
+    exclusiveMinimum, exclusiveMaximum, multipleOf, minLength, maxLength or pattern.; `python3
+    -m unittest discover -s tests` passes. tests/test_numeric.py imports jsonschema_lite._numeric
+    directly and checks every KEYWORDS function on these cases: boundary values (equal passes
+    for minimum, fails for exclusiveMinimum); int versus float; booleans and non-numbers passing
+    untouched; float multipleOf such as 0.3 against 0.1 and 0.0075 against 0.0001; integer
+    multipleOf; and a very large number against a small multipleOf without raising.; `python3
+    -m unittest discover -s tests` passes. tests/test_strings.py imports jsonschema_lite._strings
+    directly and checks: minLength and maxLength at the boundaries; an emoji or other non-BMP
+    character counting as length 1; non-strings passing untouched; pattern being unanchored
+    ("a+" matches "xxaayy"); anchored patterns; and \d not matching non-ASCII digits.'
+  depends_on: []
+warnings:
+- 'Agreed interface: jsonschema_lite/_numeric.py and jsonschema_lite/_strings.py each define
+  a module-level KEYWORDS: dict[str, Callable[[instance, keyword_value], bool]]. Each function
+  returns True when the instance''s JSON type does not match what the keyword applies to.
+  The core task''s __init__.py merges these dicts into its registry. No other names are imported
+  from those modules.'
+- core's __init__.py must import _numeric and _strings with a guard (try importlib.import_module;
+  on ModuleNotFoundError, re-raise unless e.name is that module). This lets core's worktree
+  run without them. After merging, the full python3 examples/run.py is the integration check.
+- 'Bool handling must match in every module: isinstance(True, int) is True in Python, so every
+  numeric or integer check must exclude bool explicitly. numeric and strings keep their own
+  one-line checks rather than importing jsonschema_lite/_json.py (owned by core), so there
+  is no dependency between tasks.'
+- No task creates tests/__init__.py or changes examples/, README.md or CLAUDE.md. Each task
+  adds only its own test_*.py so the three branches merge without conflicts.
+- 'examples/cases.json is only a sample; a larger hidden suite decides completeness. Cover
+  edge cases beyond the examples: float multipleOf, non-BMP string length, 1 vs 1.0 vs true
+  in enum, const and uniqueItems, and keywords applied to instances of the wrong type.'
