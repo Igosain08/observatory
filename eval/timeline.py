@@ -6,8 +6,8 @@ For each commit on a task branch (in time order), the state at that moment is ea
 task branch's last commit so far, merged in plan order with `git merge-tree` (no
 worktree is touched). A branch that conflicts at that moment is left out and named
 in `conflicts`. Commits on obs/integration, made after a failed merge check
-(eval/PROTOCOL.md), are scored as they are. Condition A has one branch, so its
-state is simply that branch's commit.
+(eval/PROTOCOL.md), are scored as they are, except its merge commits. Condition A
+has one branch, so its state is simply that branch's commit.
 """
 
 from __future__ import annotations
@@ -43,17 +43,19 @@ def git(args: list[str], repo: Path, check: bool = True) -> subprocess.Completed
 
 
 def commits(
-    repo: Path, base: str, branch: str, exclude: list[str] = ()
+    repo: Path, base: str, branch: str, exclude: list[str] = (), merges: bool = True
 ) -> list[tuple[int, str]]:
     """(commit time, sha) for each commit on BRANCH since BASE, oldest first.
 
-    Commits reachable from an EXCLUDE branch that exists are left out.
+    Commits reachable from an EXCLUDE branch that exists are left out, and so are
+    merge commits when MERGES is false.
     """
     if git(["rev-parse", "--verify", "--quiet", branch], repo, check=False).returncode != 0:
         return []
     others = [f"^{b}" for b in exclude
               if git(["rev-parse", "--verify", "--quiet", b], repo, check=False).returncode == 0]
-    args = ["log", "--reverse", "--format=%ct %H", branch, f"^{base}", *others]
+    args = ["log", "--reverse", "--format=%ct %H", *([] if merges else ["--no-merges"]),
+            branch, f"^{base}", *others]
     out = git(args, repo, check=False)
     if out.returncode != 0:
         return []
@@ -144,7 +146,10 @@ def build(repo: Path, size: str, suite_path: Path | None = None, pin: bool = Tru
         current = [heads[x] for x in branches if x in heads]
         commit, conflicts = merged_commit(repo, base_sha, current)
         add(t, b, sha, commit, conflicts)
-    for t, sha in commits(repo, base, INTEGRATION, exclude=branches):
+    # setup.py integrate merges the branches one by one; those merge commits are
+    # partial states made in the same second, and the full merge is already the
+    # last row above. Only the integration agent's own commits are scored.
+    for t, sha in commits(repo, base, INTEGRATION, exclude=branches, merges=False):
         add(t, INTEGRATION, sha, sha, [])
     return rows
 

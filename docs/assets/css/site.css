@@ -169,6 +169,12 @@ pre {
 }
 pre code { background: none; padding: 0; color: inherit; font-size: 14px; }
 
+/* Charts */
+
+figure.eval-chart { margin: 0 0 24px; }
+figure.eval-chart svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; box-sizing: border-box; background: #ffffff; }
+figure.eval-chart figcaption { margin-top: 8px; font-size: 14px; color: var(--muted, #666); }
+
 /* Tables */
 
 table { width: 100%; border-collapse: collapse; font-size: 15px; }

@@ -1,0 +1,116 @@
+{
+ "by_model": {
+  "claude-sonnet-5-5": {
+   "calls": 83,
+   "input": 178,
+   "cache_write": 284905,
+   "cache_read": 5601718,
+   "output": 177525
+  }
+ },
+ "calls": 83,
+ "input": 178,
+ "cache_write": 284905,
+ "cache_read": 5601718,
+ "output": 177525,
+ "tokens": 6064326,
+ "cost_usd": 3.05,
+ "prices_checked": "2026-11-03",
+ "dirs": [
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C1",
+   "by_model": {},
+   "calls": 0,
+   "sessions": 0,
+   "compactions": 0,
+   "peak_context": 0,
+   "versions": [],
+   "first": null,
+   "last": null
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C1-obs-core",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 40,
+     "input": 86,
+     "cache_write": 157586,
+     "cache_read": 3357841,
+     "output": 108649
+    }
+   },
+   "calls": 40,
+   "sessions": 2,
+   "compactions": 0,
+   "peak_context": 155857,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-08T23:47:53.652Z",
+   "last": "2026-12-09T00:00:38.984Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C1-obs-integration",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 17,
+     "input": 34,
+     "cache_write": 23652,
+     "cache_read": 726353,
+     "output": 3746
+    }
+   },
+   "calls": 17,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 49825,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-09T00:01:21.968Z",
+   "last": "2026-12-09T00:02:10.559Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C1-obs-regex-dates",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 7,
+     "input": 14,
+     "cache_write": 43525,
+     "cache_read": 345651,
+     "output": 26435
+    }
+   },
+   "calls": 7,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 69698,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-08T23:47:54.494Z",
+   "last": "2026-12-08T23:50:42.959Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C1-obs-text",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 19,
+     "input": 44,
+     "cache_write": 60142,
+     "cache_read": 1171873,
+     "output": 38695
+    }
+   },
+   "calls": 19,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 84920,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-08T23:47:52.799Z",
+   "last": "2026-12-08T23:52:23.450Z"
+  }
+ ]
+}

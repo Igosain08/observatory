@@ -1,0 +1,4 @@
+t,at,branch,commit,score,passed,total,merged,conflicts
+838,1796773222,obs/solo,e0d70f8db7,61.6,582,945,1,
+1018,1796773402,obs/solo,860d5940fa,77.7,734,945,1,
+1215,1796773599,obs/solo,98f02ca2ae,88.3,834,945,1,

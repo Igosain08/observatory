@@ -228,7 +228,9 @@ def cmd_integrate(size: str, cond: str, run: int, out: Path) -> Path:
             git(["add", "-A"], wt)
             git([*ident, "commit", "-q", "--no-edit", "-m", f"Merge {b} (conflicts left in)"], wt)
     print(f"Made {wt} on obs/integration. Start the integration agent there:\n")
-    print(f"  cd {wt} && {shlex.join(['claude', '--model', MODELS['agents'], INTEGRATION_PROMPT])}")
+    # The same flags obs launch gives the task agents.
+    cmd = ["claude", "--strict-mcp-config", "--model", MODELS["agents"], INTEGRATION_PROMPT]
+    print(f"  cd {wt} && PATH=/opt/homebrew/bin:$PATH {shlex.join(cmd)}")
     return wt
 
 

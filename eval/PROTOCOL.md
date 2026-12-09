@@ -177,3 +177,19 @@ to hit them.
 - **Big task (before the big run).** The big run is a jq clone instead of a
   larger JSON Schema scope; see "The big run: a jq clone" for why. Decided with
   the user after the small run, before any big-run planning.
+- **Watcher stop (big run C).** The operator's watcher script matched "Current
+  step: done" anywhere in a line, so it reported "all done" at 11.9 min while
+  `core`'s STATUS.md read "Current step: 3 done; step 4 ... not started". The
+  operator checked STATUS.md by hand, nothing was stopped, and the agent was not
+  touched; the watcher was fixed to match Observatory's own rule and restarted.
+  Each run was stopped only after every agent's STATUS.md was checked by hand.
+- **Integration launch (big run C).** The merge check failed (2 of 49 examples),
+  so the integration agent ran per the integration rule: started by hand in its
+  own tmux session with the pinned Claude Code and `--strict-mcp-config`, as
+  `obs launch` starts task agents. It committed after 59 s, within the 25% cap
+  (3.2 min).
+- **Timeline merge commits (after the big run).** `setup.py integrate` merges the
+  branches one by one, and the timeline first scored each of those merge commits,
+  which showed partial merges (61.1%, 76.9%) made in the same second. They are
+  now left out; the full merge is already the timeline's last merged-tree row.
+  No final score, time or token count changed.

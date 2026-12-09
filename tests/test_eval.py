@@ -13,6 +13,7 @@ from tests.conftest import git
 EVAL = Path(__file__).resolve().parent.parent / "eval"
 sys.path.insert(0, str(EVAL))
 
+import chart  # noqa: E402
 import grade  # noqa: E402
 import report  # noqa: E402
 import setup as eval_setup  # noqa: E402
@@ -373,7 +374,26 @@ def test_timeline_scores_integration_commits(run_repo, monkeypatch):
     rows = timeline.build(run_repo, "small")
     assert rows[-1]["branch"] == "obs/integration" and rows[-1]["passed"] == 3
     assert rows[-1]["t"] == 900
-    assert len(rows) == 6  # the merge commit and the fix
+    assert len(rows) == 5  # the fix only: setup's merge commits are partial states
+
+
+def test_chart_draws_one_line_per_run(tmp_path):
+    for size, cond, wall, points in [("small", "A", 1.5, [(30, 90.0), (90, 99.4)]),
+                                     ("small", "C", 0.7, [(40, 99.4)]),
+                                     ("big", "A", 20.3, [(600, 50.0)])]:  # fmt: skip
+        d = tmp_path / size / f"{cond}-1"
+        d.mkdir(parents=True)
+        (d / "summary.json").write_text(json.dumps(
+            {"size": size, "cond": cond, "run": 1, "wall_min": wall}))
+        rows = "".join(f"{t},0,obs/x,abc,{s},1,2,1,\n" for t, s in points)
+        (d / "timeline.csv").write_text(
+            "t,at,branch,commit,score,passed,total,merged,conflicts\n" + rows)
+    out = tmp_path / "chart.svg"
+    assert chart.main(["--docs", str(tmp_path), "--out", str(out)]) == 0
+    svg = out.read_text()
+    assert svg.startswith("<svg") and svg.count("<path") == 3
+    assert svg.count("<circle") == 4
+    assert "A 99.4% · 1.5 min" in svg and "real jq 1.7.1" in svg
 
 
 # report.py

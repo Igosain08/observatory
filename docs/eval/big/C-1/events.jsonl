@@ -1,0 +1,14 @@
+{"ts": "2026-12-08T23:47:48.716Z", "agent": "core", "event": "launched", "branch": "obs/core", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C1-obs-core", "pane": "%0"}
+{"ts": "2026-12-08T23:47:48.716Z", "agent": "text", "event": "launched", "branch": "obs/text", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C1-obs-text", "pane": "%1"}
+{"ts": "2026-12-08T23:47:48.716Z", "agent": "regex-dates", "event": "launched", "branch": "obs/regex-dates", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C1-obs-regex-dates", "pane": "%2"}
+{"ts": "2026-12-08T23:49:25.799Z", "agent": "text", "event": "continue", "id": "6805", "n": 1}
+{"ts": "2026-12-08T23:50:20.598Z", "agent": "text", "event": "continue", "id": "1d9e", "n": 1}
+{"ts": "2026-12-08T23:50:50.950Z", "agent": "text", "event": "continue", "id": "f286", "n": 1}
+{"ts": "2026-12-08T23:51:45.724Z", "agent": "text", "event": "continue", "id": "35c8", "n": 1}
+{"ts": "2026-12-08T23:53:19.053Z", "agent": "core", "event": "continue", "id": "77d7", "n": 1}
+{"ts": "2026-12-08T23:56:43.374Z", "agent": "core", "event": "continue", "id": "342e", "n": 1}
+{"ts": "2026-12-08T23:59:30.178Z", "agent": "core", "event": "relay_start", "id": "1b8c", "reason": "soft+commit", "tokens_before": 154673, "ctx_pct": 15}
+{"ts": "2026-12-08T23:59:39.285Z", "agent": "core", "event": "handoff_ok", "id": "1b8c", "status_bytes": 1838}
+{"ts": "2026-12-08T23:59:39.585Z", "agent": "core", "event": "cleared"}
+{"ts": "2026-12-08T23:59:41.294Z", "agent": "core", "event": "resumed", "id": "1b8c"}
+{"ts": "2026-12-08T23:59:43.310Z", "agent": "core", "event": "relay_done", "id": "1b8c", "tokens_before": 154673, "tokens_after": 42277}

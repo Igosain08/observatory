@@ -198,6 +198,124 @@ The first attempt at this demo (in [`demo-run-attempt1/`](https://github.com/Igo
 produced no relay: its largest agent finished at 59,473 tokens, 527 under the
 limit, and one agent stopped early (see Limitations).
 
+## Does it help?
+
+The demo shows the mechanism working. To test whether it actually saves time, we
+gave the same task to two setups and graded the results on tests the agents
+never saw. The hypotheses, the stop rule and the grading were written down in
+[`PROTOCOL.md`](https://github.com/Igosain08/observatory/blob/main/eval/PROTOCOL.md)
+before either run.
+
+- **A, one agent:** one Sonnet agent works through the whole plan alone, relay
+  off (`obs launch --no-relay`).
+- **C, Observatory:** three Sonnet agents, one per task of the same plan, with
+  the default relay limits (`150k / 220k / 60k`).
+
+The plan was made once by Opus and frozen. A got its tasks merged into one, in
+order. Both setups ran on Claude Code 2.1.304 (`claude-sonnet-5-5` agents), one
+run each.
+
+- **Small task:** a JSON Schema validator in Python, graded by 350 tests from the
+  official [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite).
+- **Big task:** a clone of jq 1.8 in pure Python, graded by 945 tests from
+  [jq's own test files](https://github.com/jqlang/jq/tree/master/tests).
+
+<figure class="eval-chart">
+{% include eval-chart.svg %}
+<figcaption>Hidden-test score of each run's code against time since launch. For
+C, each point is all three branches merged as they stood at that moment; the
+last orange point on the big task is the integration fix. Dashed lines are
+reference points: answering "valid" to every small test, and the real jq 1.7.1
+run through the same grader. Hover a point for its commit.</figcaption>
+</figure>
+
+### What happened
+
+| Measure | Small A | Small C | Big A | Big C |
+|---|---|---|---|---|
+| Time to last commit | 1.5 min | 0.7 min | 20.3 min | 14.3 min |
+| Final hidden-test score | 99.4% | 99.4% | 88.3% (834) | 87.8% (830) |
+| Tokens (all agents) | 0.44M | 0.78M | 5.90M | 6.06M |
+| Cost at API prices | $0.20 | $0.37 | $2.94 | $3.05 |
+| Largest context of any agent | 52k | 48k | 244k | 156k |
+| Relays | off | 0 | off | 1 |
+| Merge check | – | clean | – | 2 of 49 examples failed |
+
+Planning cost $0.20 (small) and $0.42 (big), once, shared by A and C.
+
+On the big task, C's three branches merged scored **85.7% at 11.6 minutes**. At
+that moment A had not committed anything yet. Its first commit, at 14 minutes,
+scored 61.6%, and it passed 85.7% only with its last commit at 20.3 minutes.
+
+The merged code failed 2 of the 49 visible examples. The failures were at the
+seams between tasks that the plan had marked as risky. `core` added a type name
+to an error message that `text`'s helper had already described, and `match` with
+the `g` flag returned only the first match, because `core` and `regex-dates`
+read the plan's interface for it differently. As the
+protocol allows, one integration agent got the merged code and fixed both in
+**59 seconds**. That time is part of C's 14.3 minutes, and its tokens are part of
+C's count.
+
+The relay fired once, on `core`, at 154,673 tokens just after a commit. Handoff,
+clear and resume took 13 seconds and left 42,277 tokens. The fresh session read
+`STATUS.md`, wrote the remaining tests and finished. A ran in one session up to
+244k tokens with no compaction.
+
+### Against the hypotheses
+
+| Hypothesis (pre-registered) | Small | Big |
+|---|---|---|
+| **H1 time:** C reaches A's final score in at most 70% of A's time | **holds:** 43 s against 89 s (48%) | **fails:** C ended 4 tests below A, so it never reached A's score; it also took 70.6% of A's time |
+| **H2 quality:** C's final score within 5 points of A's | holds (equal) | holds (−0.5 points) |
+| **H3 price:** C's tokens relative to A's | 1.78× | 1.03× |
+| **H4 size:** C's time advantage larger on the big task | | **fails:** 48% of A's time on small, 70.6% on big |
+
+The decision rule says Observatory helps at a size only if H1 and H2 both hold.
+By that rule **it helped on the small task and was not shown to help on the big
+one**. The big run missed on score by 4 tests out of 945, and on time by 0.6
+points (70.6% against a 70% limit). C's merged code was ahead from minute 9
+until A's last commit, and C finished about six minutes sooner, but the rule was
+fixed in advance and this is its verdict.
+
+The prediction made before the big run also missed in two of three places. A's
+peak context was 244k, just under the predicted 250k to 400k. At least one relay
+fired in C, as predicted. Both scores landed above the predicted 50% to 85%, and
+both beat the real jq 1.7.1 (81.7%), mostly on features the suite tests that 1.8
+added.
+
+### Limits of the evidence
+
+- **One run per setup and size.** Agent runs vary. A gap of 4 tests or a few
+  minutes could flip on a rerun. Nothing here is averaged or tested for
+  significance.
+- **Context never ran short.** The agents had a 1M-token window. A peaked at 24%
+  of it and never compacted, so a single agent was not hurt by the problem the
+  relay solves. These runs mostly test parallel work, not the relay.
+- **Short tasks.** The longest run took 20 minutes. The 4-hour cap was never
+  close, and long, messy work on an existing codebase may behave differently.
+- **One split.** Opus split each task once. A different split could change C's
+  result in either direction. A is a plain single agent, not the best possible
+  single-agent setup.
+- **Imperfect graders.** The suites are the projects' own tests, used as they
+  are, with two changes for jq: tests that need modules, `input`, `env` or `nan`
+  were left out, and a `%%FAIL` test passes on any compile error.
+- **Same conditions, our choices.** Both setups ran in Claude Code's auto mode on
+  the same model and version. Every departure from the protocol is listed under
+  its "Deviations".
+
+### Raw data
+
+Everything behind these numbers is on GitHub:
+[results table](https://github.com/Igosain08/observatory/blob/main/docs/eval/results.md),
+per-run folders for
+[big A](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/A-1),
+[big C](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/C-1),
+[small A](https://github.com/Igosain08/observatory/tree/main/docs/eval/small/A-1) and
+[small C](https://github.com/Igosain08/observatory/tree/main/docs/eval/small/C-1)
+(score over time, token use, every event, each agent's final `STATUS.md`), the
+[frozen plans](https://github.com/Igosain08/observatory/tree/main/eval/plans) and
+the [grading code](https://github.com/Igosain08/observatory/tree/main/eval).
+
 ## What building it taught us about Claude Code
 
 Every platform fact was checked by hand before it was relied on; the full notes
@@ -257,7 +375,9 @@ are in [`platform-notes.md`](platform-notes.md).
 - Workspace trust relies on an undocumented field in `~/.claude.json`, which a
   future Claude Code version could change.
 - The demo run used lowered relay limits and a small app, so it shows the
-  mechanism working, not how it behaves on a large codebase over hours.
+  mechanism working, not how it behaves on a large codebase over hours. The
+  comparison used the default limits, but on two short tasks, one run each (see
+  "Does it help?").
 
 ## Future work
 

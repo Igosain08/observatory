@@ -1,0 +1,11 @@
+{
+ "size": "big",
+ "cond": "A",
+ "run": 1,
+ "starter_commit": "ccb6a3b060cfeea386e9a4f6e2fe94cc35074b7c",
+ "created": "2026-12-08T23:26:23+00:00",
+ "suite_commit": "23f17c33b99de21bf0391a44586dd79299f7f815",
+ "claude_version": "2.1.340 (Claude Code)",
+ "model": "sonnet",
+ "condition": "one agent, the plan merged into one task, relays off (--no-relay)"
+}
