@@ -13,7 +13,7 @@ M8 done: the last milestone in SPEC.md section 12. Nothing scheduled next.
   examples, integration agent fixed it in 59 s. Verdict by the rule: helps on
   small (H1+H2), not shown on big (H1 fails: 4 tests short, 70.6% of A's time);
   H4 fails. "Does it help?" section on the Pages site, chart from eval/chart.py.
-- 285 tests pass locally.
+- 284 tests pass locally.
 
 ## Decisions
 - Big run = jq clone (user chose it: JSON Schema couldn't reach 300k). Graded by
