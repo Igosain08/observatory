@@ -1,0 +1,95 @@
+{
+ "by_model": {
+  "claude-sonnet-5-5": {
+   "calls": 36,
+   "input": 72,
+   "cache_write": 175367,
+   "cache_read": 2231103,
+   "output": 109375
+  }
+ },
+ "calls": 36,
+ "input": 72,
+ "cache_write": 175367,
+ "cache_read": 2231103,
+ "output": 109375,
+ "tokens": 2515917,
+ "cost_usd": 1.76,
+ "prices_checked": "2026-11-03",
+ "dirs": [
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C2",
+   "by_model": {},
+   "calls": 0,
+   "sessions": 0,
+   "compactions": 0,
+   "peak_context": 0,
+   "versions": [],
+   "first": null,
+   "last": null
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C2-obs-core",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 13,
+     "input": 26,
+     "cache_write": 74143,
+     "cache_read": 925820,
+     "output": 48923
+    }
+   },
+   "calls": 13,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 98472,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T08:51:51.990Z",
+   "last": "2026-12-10T08:59:36.244Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C2-obs-regex-dates",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 12,
+     "input": 24,
+     "cache_write": 47470,
+     "cache_read": 657570,
+     "output": 27048
+    }
+   },
+   "calls": 12,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 71895,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T08:51:51.279Z",
+   "last": "2026-12-10T08:54:48.715Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C2-obs-text",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 11,
+     "input": 22,
+     "cache_write": 53754,
+     "cache_read": 647713,
+     "output": 33404
+    }
+   },
+   "calls": 11,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 78083,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T08:51:50.494Z",
+   "last": "2026-12-10T08:55:22.007Z"
+  }
+ ]
+}

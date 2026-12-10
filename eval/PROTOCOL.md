@@ -227,3 +227,19 @@ If these miss, that is reported as it is. Run 2 is not re-run to hit them.
   which showed partial merges (61.1%, 76.9%) made in the same second. They are
   now left out; the full merge is already the timeline's last merged-tree row.
   No final score, time or token count changed.
+- **Recorded version (all runs to big run 2 A).** `eval.json`'s `claude_version`
+  came from the operator's shell (the auto-updating install: 2.1.340, then
+  2.1.341), not from the pinned Claude Code the panes ran. The agents' transcripts
+  show 2.1.304 in every run (`claude_versions` in each `summary.json`), and the
+  process for big run 2 A was checked as `/opt/homebrew/Caskroom/claude-code/2.1.304`.
+  `setup.py` now asks the same `claude` as the launch command; the old files are
+  left as they were written.
+- **Big run 2 C failed on an Observatory bug; rerun as C-3.** At 7.8 min `core`
+  had committed step 1 of 4 when a backgrounded command's `<task-notification>`
+  reached the prompt hook. obs-probe counted it as a user prompt, so `obs watch`
+  paused `core`'s continue prompts, and `core` sat idle (the dashboard showed
+  "idle", not "needs you", so the operator rules allowed no typing). With the
+  user's agreement the run was stopped at 20 min and graded as it was (1.5%, kept
+  in `docs/eval/big/C-2/`), obs-probe was fixed (docs/platform-notes.md, M9 check
+  4) with a test, and C was run again as `big/C-3` under the same rules. A-2 is
+  compared with C-3. C-2 counts as a failure of Observatory, not as noise.

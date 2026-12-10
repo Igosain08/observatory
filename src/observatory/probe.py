@@ -26,6 +26,10 @@ LIMITS_FILE = "limits.json"
 ENV_KEYS = ("OBS_AGENT", "OBS_HOME", "OBS_PROBE_DEBUG")
 
 RELAY_TAG = re.compile(r"\[obs-relay ([0-9A-Za-z]+)\]")
+# Prompts Claude Code submits by itself, such as the notice that a backgrounded
+# command finished. They fire UserPromptSubmit like a typed prompt, but no person
+# typed them (docs/platform-notes.md, M9 checks).
+SYSTEM_PROMPT = re.compile(r"^\s*<task-notification>")
 RELAYING_PHASES = ("handoff", "clear", "resume")
 WAITING_TYPES = ("permission_prompt", "elicitation_dialog")
 COMMAND_KEY_MAX = 200
@@ -231,8 +235,9 @@ def apply_hook(s: dict, event: str, payload: dict | None, at: str) -> list[dict]
 
     if event == "prompt":
         _set_state(s, "busy", at)
-        s["last_prompt_tag"] = relay_tag(p.get("prompt"))
-        s["last_prompt_at"] = at
+        if not SYSTEM_PROMPT.match(p.get("prompt") or ""):
+            s["last_prompt_tag"] = relay_tag(p.get("prompt"))
+            s["last_prompt_at"] = at
     elif event == "stop":
         _set_state(s, "idle", at)
     elif event == "notification":

@@ -303,6 +303,18 @@ def test_prompt_records_tag_then_clears_it(env, capsys, home):
     assert state(home)["last_prompt_tag"] is None
 
 
+def test_task_notification_is_not_a_user_prompt(env, capsys, home):
+    """Seen in big run C-2: a backgrounded command's notice paused the agent."""
+    hook(env, capsys, "prompt", {"prompt": "[obs-relay start] Read your brief."})
+    before = state(home)["last_prompt_at"]
+    hook(env, capsys, "stop", {})
+    notice = "<task-notification>\n<task-id>bg0nknwbi</task-id>\n<status>failed</status>"
+    hook(env, capsys, "prompt", {"prompt": notice})
+    s = state(home)
+    assert s["state"] == "busy"  # a new turn all the same
+    assert s["last_prompt_tag"] == "start" and s["last_prompt_at"] == before
+
+
 # PostToolUse counts
 
 

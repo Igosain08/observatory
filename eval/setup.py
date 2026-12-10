@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -127,9 +128,16 @@ def order(tasks: list[dict]) -> list[dict]:
     return done
 
 
+# The launch command puts the pinned (brew) Claude Code first on PATH; ask the same one.
+LAUNCH_PATH_PREFIX = "/opt/homebrew/bin"
+
+
 def claude_version() -> str | None:
+    """The version the printed launch command will run (the transcripts confirm it)."""
+    path = os.pathsep.join([LAUNCH_PATH_PREFIX, os.environ.get("PATH", "")])
+    exe = shutil.which("claude", path=path) or "claude"
     try:
-        out = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=30)
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return out.stdout.strip() or None
@@ -200,7 +208,7 @@ def cmd_run(size: str, cond: str, run: int, out: Path, autocompact: str | None =
         flags += f" --autocompact {autocompact}"
     print(f"Made {dest} ({CONDITIONS[cond]}). Start the run with:\n")
     launch = f"obs launch --model {MODELS['agents']}{flags}"
-    print(f"  cd {dest} && PATH=/opt/homebrew/bin:$PATH {launch}")
+    print(f"  cd {dest} && PATH={LAUNCH_PATH_PREFIX}:$PATH {launch}")
     return dest
 
 
@@ -237,7 +245,7 @@ def cmd_integrate(size: str, cond: str, run: int, out: Path) -> Path:
     if meta.get("autocompact"):
         cmd += ["--autocompact", meta["autocompact"]]
     cmd.append(INTEGRATION_PROMPT)
-    print(f"  cd {wt} && PATH=/opt/homebrew/bin:$PATH {shlex.join(cmd)}")
+    print(f"  cd {wt} && PATH={LAUNCH_PATH_PREFIX}:$PATH {shlex.join(cmd)}")
     return wt
 
 

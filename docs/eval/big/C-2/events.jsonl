@@ -1,0 +1,5 @@
+{"ts": "2026-12-10T08:51:44.047Z", "agent": "core", "event": "launched", "branch": "obs/core", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C2-obs-core", "pane": "%0", "autocompact": "200k"}
+{"ts": "2026-12-10T08:51:44.047Z", "agent": "text", "event": "launched", "branch": "obs/text", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C2-obs-text", "pane": "%1", "autocompact": "200k"}
+{"ts": "2026-12-10T08:51:44.047Z", "agent": "regex-dates", "event": "launched", "branch": "obs/regex-dates", "worktree": "/Users/ishaangosain/projects/obs-eval/big-C2-obs-regex-dates", "pane": "%2", "autocompact": "200k"}
+{"ts": "2026-12-10T08:54:04.681Z", "agent": "regex-dates", "event": "continue", "id": "eb2a", "n": 1}
+{"ts": "2026-12-10T08:59:39.853Z", "agent": "core", "event": "continue_paused", "reason": "user prompt"}

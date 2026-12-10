@@ -1,0 +1,53 @@
+{
+ "by_model": {
+  "claude-sonnet-5-5": {
+   "calls": 37,
+   "input": 76,
+   "cache_write": 224671,
+   "cache_read": 3705466,
+   "output": 156264
+  }
+ },
+ "calls": 37,
+ "input": 76,
+ "cache_write": 224671,
+ "cache_read": 3705466,
+ "output": 156264,
+ "tokens": 4086477,
+ "cost_usd": 2.5,
+ "prices_checked": "2026-11-03",
+ "dirs": [
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-A2",
+   "by_model": {},
+   "calls": 0,
+   "sessions": 0,
+   "compactions": 0,
+   "peak_context": 0,
+   "versions": [],
+   "first": null,
+   "last": null
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-A2-obs-solo",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 37,
+     "input": 76,
+     "cache_write": 224671,
+     "cache_read": 3705466,
+     "output": 156264
+    }
+   },
+   "calls": 37,
+   "sessions": 1,
+   "compactions": 1,
+   "peak_context": 155117,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T08:31:54.403Z",
+   "last": "2026-12-10T08:50:27.288Z"
+  }
+ ]
+}
