@@ -13,7 +13,8 @@ defaults:
     values:
       layout: default
 
-# Raw demo-run files stay as files; they are linked on GitHub, not rendered here.
+# Raw demo-run and eval files stay as files; they are linked on GitHub, not rendered here.
 exclude:
   - demo-run
   - demo-run-attempt1
+  - eval

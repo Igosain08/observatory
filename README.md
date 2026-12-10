@@ -18,7 +18,7 @@ merges every branch in a scratch worktree and runs your tests.
 
 **[Project page](https://igosain08.github.io/observatory/)** ·
 [Design (SPEC.md)](SPEC.md) · [Platform notes](docs/platform-notes.md) ·
-[Demo run](docs/demo-run/)
+[Demo run](docs/demo-run/) · [Comparison results](docs/eval/)
 
 ---
 
@@ -33,6 +33,7 @@ merges every branch in a scratch worktree and runs your tests.
 - [Commands](#commands)
 - [The context relay](#the-context-relay)
 - [What Observatory changes on your machine](#what-observatory-changes-on-your-machine)
+- [Does it help?](#does-it-help)
 - [Limitations](#limitations)
 - [Development](#development)
 - [Project layout](#project-layout)
@@ -236,6 +237,25 @@ Observatory is designed so you can see and undo everything it does.
   branch. `obs merge-check` works in a temporary detached worktree, and its merge
   commits use their own identity (`obs merge-check`), not yours.
 
+## Does it help?
+
+We gave the same task to one agent working alone (A) and to Observatory with three
+agents (C), and graded the code on hidden tests the agents never saw. The rules were
+fixed in [eval/PROTOCOL.md](eval/PROTOCOL.md) before either run. One run each:
+
+| Task (hidden tests) | A: one agent | C: Observatory |
+|---|---|---|
+| JSON Schema validator (350) | 1.5 min, 99.4%, $0.20 | **0.7 min**, 99.4%, $0.37 |
+| jq clone in Python (945) | 20.3 min, 88.3%, $2.94 | **14.3 min**, 87.8%, $3.05 |
+
+By the pre-registered rule, Observatory helped on the small task. On the big one it
+finished six minutes sooner but ended 4 tests short of A's score, so the rule says
+"not shown". The agents' context never ran short (A peaked at 244k of a 1M window),
+so these runs test parallel work more than the relay. Details, a score-over-time
+chart and the limits of the evidence are on the
+[project page](https://igosain08.github.io/observatory/#does-it-help); the raw data
+is in [docs/eval/](docs/eval/).
+
 ## Limitations
 
 - Claude Code only, macOS and Linux only, and tmux is required.
@@ -287,7 +307,8 @@ src/observatory/
   templates/      the agent brief, STATUS.md and agent rules
 tests/            pytest suite, with real hook payloads in tests/payloads/
 demo/             the demo notes app and make-repo.sh
-docs/             the project page, screenshots, demo runs and platform notes
+eval/             the comparison: protocol, starters, frozen plans, graders, report
+docs/             the project page, screenshots, demo runs, eval results, platform notes
 SPEC.md           the design
 ```
 
