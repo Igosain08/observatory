@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 from collections.abc import Callable
@@ -281,11 +282,14 @@ def pre_trust(root: Path) -> str | None:
 
 
 def agent_command(
-    wt: Path, name: str, home: Path, keep_mcp: bool, model: str | None = None
+    wt: Path, name: str, home: Path, keep_mcp: bool, model: str | None = None,
+    autocompact: str | None = None,
 ) -> str:
     claude = ["claude"] if keep_mcp else ["claude", "--strict-mcp-config"]
     if model:
         claude += ["--model", model]
+    if autocompact:
+        claude += ["--autocompact", autocompact]
     return (
         f"cd {shlex.quote(str(wt))} && OBS_AGENT={shlex.quote(name)} "
         f"OBS_HOME={shlex.quote(str(home))} {shlex.join(claude)} {shlex.quote(START_PROMPT)}"
@@ -295,6 +299,10 @@ def agent_command(
 def watch_command(root: Path, limits: dict[str, int], flags: list[str] | None = None) -> str:
     args = ["obs", "watch", *limits_args(limits), *(flags or [])]
     return f"cd {shlex.quote(str(root))} && {shlex.join(args)}"
+
+
+# claude --autocompact takes "auto" or a size; claude checks the 100k-1M range.
+AUTOCOMPACT_RE = re.compile(r"^(auto|\d+(\.\d+)?[kKmM]?)$")
 
 
 @dataclass
@@ -314,6 +322,7 @@ def open_tmux(
     size: tuple[int, int],
     model: str | None = None,
     watch_flags: list[str] | None = None,
+    autocompact: str | None = None,
 ) -> dict:
     """One tiled pane per agent and a full-width watch pane at the bottom."""
     width, height = size
@@ -330,7 +339,8 @@ def open_tmux(
         tmux.set_pane_title(panes[a.name], a.name)
     tmux.set_pane_title(watch, "obs watch")
     for a in agents:
-        tmux.send_keys(panes[a.name], agent_command(a.worktree, a.name, home, keep_mcp, model))
+        cmd = agent_command(a.worktree, a.name, home, keep_mcp, model, autocompact)
+        tmux.send_keys(panes[a.name], cmd)
     tmux.send_keys(watch, watch_command(root, limits, watch_flags))
     return {"session": session, "agents": panes, "watch": watch}
 
@@ -346,8 +356,11 @@ def launch(
     say: Callable[[str], None] = print,
     model: str | None = None,
     watch_flags: list[str] | None = None,
+    autocompact: str | None = None,
 ) -> dict:
     """Create worktrees and agent files, open tmux. Returns the panes record."""
+    if autocompact is not None and not AUTOCOMPACT_RE.match(autocompact):
+        raise LaunchError(f"--autocompact {autocompact}: use auto or a size like 200k")
     plan, warnings = load_checked_plan(root)
     for w in warnings:
         say(f"warning: {w}")
@@ -374,7 +387,8 @@ def launch(
         state.update_state(str(home), a.name, lambda s, n=a.name: _reset(s, n))
     try:
         record = open_tmux(
-            session, root, agents, home, limits, keep_mcp, size, model, watch_flags
+            session, root, agents, home, limits, keep_mcp, size, model, watch_flags,
+            autocompact,
         )
     except tmux.TmuxError as e:
         raise LaunchError(str(e)) from None
@@ -383,6 +397,7 @@ def launch(
         state.append_event(
             str(home), a.name, "launched",
             branch=a.branch, worktree=str(a.worktree), pane=record["agents"][a.name],
+            **({"autocompact": autocompact} if autocompact else {}),
         )
     return record
 

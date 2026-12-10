@@ -156,6 +156,10 @@ def launch(
     ),
     no_relay: bool = NO_RELAY,
     no_continue: bool = NO_CONTINUE,
+    autocompact: str = typer.Option(
+        None, "--autocompact",
+        help="Claude Code's auto-compact window for every agent, e.g. 200k. Default: claude's.",
+    ),
 ) -> None:
     """Create worktrees and agent files from .obs/plan.yaml and open the tmux session."""
     root = _root()
@@ -169,6 +173,7 @@ def launch(
         record = launch_mod.launch(
             root, limits, keep_mcp=keep_mcp, size=(size.columns, size.lines), model=model,
             say=lambda m: console.print(m, markup=False, highlight=False), watch_flags=flags,
+            autocompact=autocompact,
         )
     except launch_mod.LaunchError as e:
         console.print(f"[red]error:[/] {e}", markup=True, highlight=False)

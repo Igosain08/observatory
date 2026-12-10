@@ -24,6 +24,7 @@ OUT = HERE.parent / "docs" / "_includes" / "eval-chart.svg"
 COLORS = {"A": "#257de0", "C": "#f47230"}
 LABELS = {"A": "A: one agent", "C": "C: Observatory"}
 TEXT, TEXT2, GRID, AXIS = "#191919", "#666666", "#e8e8e8", "#bdbdbd"
+DEFAULT_WINDOW = "1M"  # Claude Code's own, when a run did not set --autocompact
 # Score of the empty starter, where every line begins, and the reference line.
 STUB = {"small": 0.0, "big": 1.5}
 REFERENCE = {"small": (50.3, "always “valid” 50.3%"), "big": (81.7, "real jq 1.7.1 81.7%")}
@@ -35,15 +36,27 @@ LEFT, RIGHT, TOP, BOTTOM = 44, 132, 56, 40
 FONT = "font-family=\"system-ui, -apple-system, 'Segoe UI', sans-serif\""
 
 
-def load(docs: Path) -> dict[str, list[dict]]:
-    sizes: dict[str, list[dict]] = {}
+def load(docs: Path) -> dict[tuple[str, str], list[dict]]:
+    """Runs grouped into panels by (size, auto-compact window)."""
+    panels: dict[tuple[str, str], list[dict]] = {}
     for summary in sorted(docs.glob("*/*/summary.json")):
         s = json.loads(summary.read_text())
         with (summary.parent / "timeline.csv").open() as f:
             rows = list(csv.DictReader(f))
         points = [(int(r["t"]) / 60, float(r["score"]), r) for r in rows if r["t"]]
-        sizes.setdefault(s["size"], []).append({"summary": s, "points": points})
-    return sizes
+        key = (s["size"], s.get("window") or DEFAULT_WINDOW)
+        panels.setdefault(key, []).append({"summary": s, "points": points})
+    return panels
+
+
+def window_bytes(w: str) -> float:
+    """200k -> 200000, for ordering panels by window, largest first."""
+    w = w.lower()
+    scale = {"k": 1e3, "m": 1e6}.get(w[-1:], 1)
+    try:
+        return float(w.rstrip("km")) * scale
+    except ValueError:
+        return 0.0
 
 
 def nice_max(x: float) -> float:
@@ -61,7 +74,7 @@ def tick_step(xmax: float) -> float:
     return xmax / 4
 
 
-def panel(size: str, runs: list[dict], ox: float) -> list[str]:
+def panel(size: str, title: str, runs: list[dict], ox: float, oy: float) -> list[str]:
     pw, ph = W - LEFT - RIGHT, H - TOP - BOTTOM
     xmax = nice_max(max([p[0] for r in runs for p in r["points"]] + [0.5]))
 
@@ -69,10 +82,10 @@ def panel(size: str, runs: list[dict], ox: float) -> list[str]:
         return ox + LEFT + pw * m / xmax
 
     def Y(score: float) -> float:
-        return TOP + ph * (1 - score / 100)
+        return oy + TOP + ph * (1 - score / 100)
 
-    out = [f'<text x="{ox + LEFT}" y="40" fill="{TEXT}" font-size="13" font-weight="600" {FONT}>'
-           f"{escape(TITLES.get(size, size))}</text>"]  # fmt: skip
+    out = [f'<text x="{ox + LEFT}" y="{oy + 40}" fill="{TEXT}" font-size="13" '
+           f'font-weight="600" {FONT}>{escape(title)}</text>']  # fmt: skip
     for v in (0, 25, 50, 75, 100):
         out.append(f'<line x1="{X(0)}" x2="{X(xmax)}" y1="{Y(v)}" y2="{Y(v)}" '
                    f'stroke="{GRID}" stroke-width="1"/>')  # fmt: skip
@@ -82,10 +95,10 @@ def panel(size: str, runs: list[dict], ox: float) -> list[str]:
     for i in range(int(xmax / step + 1e-9) + 1):
         m = step * i
         label = f"{m:g}"
-        out.append(f'<text x="{X(m)}" y="{TOP + ph + 16}" text-anchor="middle" fill="{TEXT2}" '
+        out.append(f'<text x="{X(m)}" y="{oy + TOP + ph + 16}" text-anchor="middle" fill="{TEXT2}" '
                    f'font-size="11" {FONT}>{label}</text>')  # fmt: skip
     out.append(f'<line x1="{X(0)}" x2="{X(xmax)}" y1="{Y(0)}" y2="{Y(0)}" stroke="{AXIS}"/>')
-    out.append(f'<text x="{X(xmax / 2)}" y="{TOP + ph + 32}" text-anchor="middle" '
+    out.append(f'<text x="{X(xmax / 2)}" y="{oy + TOP + ph + 32}" text-anchor="middle" '
                f'fill="{TEXT2}" font-size="11" {FONT}>minutes since launch</text>')  # fmt: skip
     ref, ref_label = REFERENCE.get(size, (None, ""))
     if ref is not None:
@@ -131,10 +144,15 @@ def panel(size: str, runs: list[dict], ox: float) -> list[str]:
     return out
 
 
-def render(sizes: dict[str, list[dict]]) -> str:
-    order = [s for s in ("small", "big") if s in sizes] + sorted(set(sizes) - {"small", "big"})
-    width = W * max(len(order), 1)
-    height = H
+def render(panels: dict[tuple[str, str], list[dict]]) -> str:
+    rank = {"small": 0, "big": 1}
+    order = sorted(panels, key=lambda k: (rank.get(k[0], 2), k[0], -window_bytes(k[1])))
+    windows: dict[str, set[str]] = {}
+    for size, w in order:
+        windows.setdefault(size, set()).add(w)
+    cols = min(len(order), 2) or 1  # two panels a row keeps the text readable
+    width = W * cols
+    height = H * max(1, -(-len(order) // cols))
     body = []
     lx = LEFT
     for cond in ("A", "C"):  # legend, one row above the panels
@@ -143,8 +161,11 @@ def render(sizes: dict[str, list[dict]]) -> str:
         body.append(f'<text x="{lx + 24}" y="16" fill="{TEXT}" font-size="11" {FONT}>'
                     f"{escape(LABELS[cond])}</text>")  # fmt: skip
         lx += 150
-    for i, size in enumerate(order):
-        body += panel(size, sizes[size], i * W)
+    for i, (size, w) in enumerate(order):
+        title = TITLES.get(size, size)
+        if len(windows[size]) > 1:  # name the window when a size was run with several
+            title = title.replace(" (", f", {w} window (", 1)
+        body += panel(size, title, panels[(size, w)], (i % cols) * W, (i // cols) * H)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'role="img" aria-label="Hidden-test score against minutes since launch, '

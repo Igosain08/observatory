@@ -258,3 +258,16 @@ Also seen:
   "go ahead with step 2") does not get in the way: `send-keys -l` replaces it.
 - Agents recorded "Done-when check: passing" and "Current step: done" as asked.
 - STATUS.md is not committed (`.work/` is excluded); agents said so themselves.
+
+## M9 checks (2026-12-10, Claude Code 2.1.304)
+
+Checked with a Haiku 5.5 session in a scratch repo that read generated text files
+one by one (`claude --model haiku --autocompact N`), reading the transcript's
+`compact_boundary` records and a status line that dumped its JSON.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Does `--autocompact` change when Claude Code compacts? | **Yes.** `claude --help` lists `--autocompact <auto\|tokens>`, 100k-1M. With `100k` (18k-token reads) it compacted on its own (`trigger: auto`) at 77,865 tokens, down to 19,925. With `200k` (13.5k-token reads) calls at 161,078 and 163,805 went through, and it compacted at 167,941 and 170,651, down to about 23k. So with 200k it compacts at about 165k-170k. |
+| 2 | Is `used_percentage` a percentage of the auto-compact window? | **No, not in 2.1.304.** With `--autocompact 100k`, 61,340 tokens showed as 6% and `context_window_size` was 1,000,000: the percentage is of `context_window_size`. The big runs showed the same (244k as 24%). This differs from answer 3 above and from SPEC.md section 2. Observatory's relay decisions use `total_input_tokens` only; the percentage is shown in `obs watch` and logged in `relay_start`. |
+| 3 | What does the status line show right after an automatic compaction? | `total_input_tokens` 0 and `used_percentage` 0 until the next response, as after `/clear`. |
+

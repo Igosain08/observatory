@@ -219,6 +219,24 @@ def test_cli_launch_model(monkeypatch, repo, fake_tmux):
     assert "--model sonnet" in fake_tmux.typed()["%0"]
 
 
+def test_cli_launch_autocompact(monkeypatch, repo, fake_tmux):
+    write_plan(repo)
+    monkeypatch.chdir(repo)
+    result = runner.invoke(cli.app, ["launch", "--autocompact", "200k"])
+    assert result.exit_code == 0, result.output
+    for pane in ("%0", "%1"):
+        assert "--autocompact 200k" in fake_tmux.typed()[pane]
+    assert "--autocompact" not in fake_tmux.typed()["%2"]  # not the watch pane
+    events = [json.loads(x) for x in (repo / ".obs" / "events.jsonl").read_text().splitlines()]
+    assert {e.get("autocompact") for e in events if e["event"] == "launched"} == {"200k"}
+
+
+def test_launch_refuses_bad_autocompact(repo, fake_tmux):
+    write_plan(repo)
+    with pytest.raises(launch.LaunchError, match="autocompact"):
+        do_launch(repo, autocompact="200k; rm -rf /")
+
+
 def test_launch_keep_mcp(repo, fake_tmux):
     write_plan(repo)
     do_launch(repo, keep_mcp=True)

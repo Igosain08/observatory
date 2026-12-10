@@ -175,7 +175,7 @@ def cmd_freeze(size: str, out: Path) -> Path:
     return target
 
 
-def cmd_run(size: str, cond: str, run: int, out: Path) -> Path:
+def cmd_run(size: str, cond: str, run: int, out: Path, autocompact: str | None = None) -> Path:
     frozen = PLANS / f"{size}.yaml"
     if not frozen.exists():
         raise SetupError(f"no frozen plan {frozen}; run `plan` and `freeze` first")
@@ -192,12 +192,15 @@ def cmd_run(size: str, cond: str, run: int, out: Path) -> Path:
     record(
         dest, size=size, cond=cond, run=run, starter_commit=commit, created=now(),
         suite_commit=TASKS[size]["suite_commit"], claude_version=claude_version(),
-        model=MODELS["agents"], condition=CONDITIONS[cond],
+        model=MODELS["agents"], condition=CONDITIONS[cond], autocompact=autocompact,
     )  # fmt: skip
     plan_mod.dump_plan(plan, paths.obs_dir(dest) / "plan.yaml")
     flags = " --no-relay" if cond == "A" else ""
+    if autocompact:
+        flags += f" --autocompact {autocompact}"
     print(f"Made {dest} ({CONDITIONS[cond]}). Start the run with:\n")
-    print(f"  cd {dest} && obs launch --model {MODELS['agents']}{flags}")
+    launch = f"obs launch --model {MODELS['agents']}{flags}"
+    print(f"  cd {dest} && PATH=/opt/homebrew/bin:$PATH {launch}")
     return dest
 
 
@@ -229,7 +232,11 @@ def cmd_integrate(size: str, cond: str, run: int, out: Path) -> Path:
             git([*ident, "commit", "-q", "--no-edit", "-m", f"Merge {b} (conflicts left in)"], wt)
     print(f"Made {wt} on obs/integration. Start the integration agent there:\n")
     # The same flags obs launch gives the task agents.
-    cmd = ["claude", "--strict-mcp-config", "--model", MODELS["agents"], INTEGRATION_PROMPT]
+    cmd = ["claude", "--strict-mcp-config", "--model", MODELS["agents"]]
+    meta = json.loads((paths.obs_dir(repo) / "eval.json").read_text())
+    if meta.get("autocompact"):
+        cmd += ["--autocompact", meta["autocompact"]]
+    cmd.append(INTEGRATION_PROMPT)
     print(f"  cd {wt} && PATH=/opt/homebrew/bin:$PATH {shlex.join(cmd)}")
     return wt
 
@@ -244,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--size", required=True, choices=sorted(TASKS))
     ap.add_argument("--cond", choices=sorted(CONDITIONS))
     ap.add_argument("--run", type=int, default=1)
+    ap.add_argument("--autocompact", default=None,
+                    help="run: the agents' auto-compact window, e.g. 200k.")
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args(argv)
     out = args.out.expanduser()
@@ -257,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.cond:
                 ap.error(f"{args.action} needs --cond")
             if args.action == "run":
-                cmd_run(args.size, args.cond, args.run, out)
+                cmd_run(args.size, args.cond, args.run, out, args.autocompact)
             else:
                 cmd_integrate(args.size, args.cond, args.run, out)
     except (SetupError, plan_mod.PlanError) as e:

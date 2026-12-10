@@ -164,6 +164,40 @@ clone of several thousand lines that has to be debugged against its examples:
 If these miss, that is reported as it is. The big run is not re-sized or re-run
 to hit them.
 
+## The 200k-window run (big, run 2)
+
+Written after big run 1 and before run 2.
+
+**Why.** In run 1 every agent had a 1M-token auto-compact window. A peaked at
+244k (24% of it) and never compacted, so a single agent was never hurt by the
+problem the relay exists to solve. Run 2 shrinks the window so that it is.
+
+- **Same as run 1:** the frozen plan `eval/plans/big.yaml` (not re-planned),
+  starter, grader, models, Claude Code 2.1.304, conditions, relay limits for C
+  (defaults: `--min-growth 60k --soft 150k --hard 220k`), operator rules, stop
+  rule and integration rule.
+- **One change:** every agent, in A and C, and any integration agent, runs with
+  `claude --autocompact 200k` (`obs launch --autocompact 200k`). Checked by hand
+  first (docs/platform-notes.md, M9): with 200k, Claude Code compacted on its own
+  at about 168k-171k tokens. C's hard limit (220k) is above that, so in practice
+  only the soft limit (150k, at an idle moment after a commit) can relay before
+  Claude Code compacts.
+- **Runs:** `big/A-2`, then `big/C-2`. They are compared with each other. Run 1 is
+  compared only descriptively (what the smaller window cost each setup).
+- **Hypotheses and decision rule:** H1-H3 and the rule as above, applied to A-2
+  and C-2.
+
+**Prediction:**
+
+- A compacts at least once (it passed 170k in run 1).
+- C relays at least once, and compacts fewer times than A. The risk: the relay
+  acts only when an agent is idle, and an agent in a long turn can cross 150k and
+  reach about 168k before it stops, so Claude Code compacts first.
+- A takes longer than in run 1 (20.3 min) and does not score higher (88.3%).
+- H1 and H2 hold, so "Observatory helps" with a 200k window.
+
+If these miss, that is reported as it is. Run 2 is not re-run to hit them.
+
 ## Deviations
 
 - **Permission mode (small runs).** Every agent pane showed Claude Code's "auto

@@ -33,9 +33,12 @@ INTERVENTIONS = {
     "stalled": "stalls",
     "relay_failed": "failed relays",
 }
+# Claude Code 2.1.304's own auto-compact window for these agents (docs/platform-notes.md).
+DEFAULT_WINDOW = "1M"
+
 TABLE = [
     ("size", "Size"), ("cond", "Cond"), ("run", "Run"), ("agents", "Agents"),
-    ("wall_min", "Wall (min)"), ("final_score", "Final score %"),
+    ("window", "Window"), ("wall_min", "Wall (min)"), ("final_score", "Final score %"),
     ("t50_min", "50% at (min)"), ("t80_min", "80% at"), ("t95_min", "95% at"),
     ("tokens", "Tokens"), ("cost_usd", "Cost $"), ("peak_context", "Peak ctx"),
     ("relays", "Relays"), ("compactions", "Compactions"), ("interventions", "Interventions"),
@@ -91,6 +94,7 @@ def summarize(repo: Path, rows: list[dict], use: dict, events: list[dict], meta:
         "cond": meta["cond"],
         "run": meta.get("run"),
         "agents": len(plan["tasks"]),
+        "window": window(meta),
         "claude_versions": sorted({v for d in use["dirs"] if d["dir"] != usage.encode(repo)
                                    for v in d.get("versions", [])}),  # the agents' sessions
         "start": start,
@@ -137,6 +141,11 @@ def save_run(repo: Path, docs: Path, rows: list[dict], use: dict, summary: dict)
     return out
 
 
+def window(meta: dict) -> str:
+    """The agents' auto-compact window: --autocompact, or Claude Code's default."""
+    return meta.get("autocompact") or DEFAULT_WINDOW
+
+
 def cell(v: object) -> str:
     if v is None:
         return "-"
@@ -147,7 +156,9 @@ def cell(v: object) -> str:
 
 def rebuild_table(docs: Path) -> list[dict]:
     summaries = [json.loads(p.read_text()) for p in sorted(docs.glob("*/*/summary.json"))]
-    summaries.sort(key=lambda s: (s["size"] != "small", s["size"], s["cond"], s["run"] or 0))
+    for s in summaries:
+        s.setdefault("window", DEFAULT_WINDOW)  # runs reported before the column existed
+    summaries.sort(key=lambda s: (s["size"] != "small", s["size"], s["run"] or 0, s["cond"]))
     with (docs / "results.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=[k for k, _ in TABLE], extrasaction="ignore")
         w.writeheader()

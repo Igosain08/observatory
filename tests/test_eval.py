@@ -396,6 +396,21 @@ def test_chart_draws_one_line_per_run(tmp_path):
     assert "A 99.4% · 1.5 min" in svg and "real jq 1.7.1" in svg
 
 
+def test_chart_splits_panels_by_window(tmp_path):
+    for cond, run, window in [("A", 1, None), ("A", 2, "200k")]:
+        d = tmp_path / "big" / f"{cond}-{run}"
+        d.mkdir(parents=True)
+        s = {"size": "big", "cond": cond, "run": run, "wall_min": 9.0}
+        if window:
+            s["window"] = window
+        (d / "summary.json").write_text(json.dumps(s))
+        (d / "timeline.csv").write_text(
+            "t,at,branch,commit,score,passed,total,merged,conflicts\n60,0,obs/x,abc,50,1,2,1,\n")
+    svg = chart.render(chart.load(tmp_path))
+    assert "jq clone, 1M window" in svg and "jq clone, 200k window" in svg
+    assert svg.index("1M window") < svg.index("200k window")
+
+
 # report.py
 
 
@@ -420,7 +435,7 @@ def test_report_summarizes_and_tabulates(run_repo, tmp_path, monkeypatch):
     assert {p.name for p in out.iterdir()} >= {"summary.json", "timeline.csv", "events.jsonl",
                                                 "plan.yaml", "usage.json", "status"}  # fmt: skip
     table = (docs / "results.md").read_text()
-    assert "| small | C | 1 | 2 | 6.7 | 66.7 |" in table
+    assert "| small | C | 1 | 2 | 1M | 6.7 | 66.7 |" in table
     assert "small,C,1,2" in (docs / "results.csv").read_text()
 
 

@@ -252,7 +252,7 @@ prompt or a dialog (added in M7, so the comparison can count interventions).
 |---|---|
 | `obs doctor` | Checks git, tmux, claude and their versions, and runs the Milestone 0 probes |
 | `obs plan "<goal>" [--agents N] [--base BRANCH] [--test CMD] [--model M]` | Proposes a plan and writes `.obs/plan.yaml` |
-| `obs launch [LIMITS] [--keep-mcp] [--model M] [--no-relay] [--no-continue]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
+| `obs launch [LIMITS] [--keep-mcp] [--model M] [--autocompact N] [--no-relay] [--no-continue]` | Creates worktrees and per-agent files, opens the tmux session, starts `obs watch` |
 | `obs watch [LIMITS] [--no-relay] [--no-continue]` | Dashboard and relay loop. Runs in the bottom pane |
 | `obs relay <agent>` | Forces a relay for one agent now |
 | `obs merge-check [--keep]` | Merges all task branches in a scratch worktree and runs the tests |
@@ -266,6 +266,8 @@ Token values accept a `k` suffix. `obs launch` passes its limits, `--no-relay` a
 `--no-continue` on to `obs watch`.
 `--model` is passed to `claude --model` (the planner's `claude -p` for `obs plan`,
 every agent for `obs launch`); without it, claude's default model is used.
+`--autocompact` (for example `200k`) is passed to every agent's `claude
+--autocompact`, Claude Code's auto-compact window; without it, claude's default.
 
 ## 5. Splitter
 
@@ -718,6 +720,17 @@ and links to the raw data on GitHub.
 
 Done when: the big run is graded and reported in `docs/eval/`, and the section
 is live on Pages.
+
+### M9. Comparison: the 200k-window run
+
+The agents in M8 had a 1M-token window, so no context ran short and the relay was
+barely tested. M9 reruns the frozen jq plan (A, then C) with every agent's
+auto-compact window at 200k (`obs launch --autocompact 200k`), so a single agent
+must compact. The prediction is added to `eval/PROTOCOL.md` and committed before
+the run. The page section and chart gain the new runs.
+
+Done when: both runs are graded and reported in `docs/eval/`, and the page section
+shows them.
 
 ### Stretch, only after M6
 
