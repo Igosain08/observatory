@@ -107,24 +107,37 @@ def panel(size: str, title: str, runs: list[dict], ox: float, oy: float) -> list
     labels = []
     if ref is not None:  # labeled in the margin with the runs, so nothing collides
         labels.append([Y(ref), Y(ref), None, ref_label, xmax, "#9c9c9c"])
+    latest: dict[str, int] = {}
+    count: dict[str, int] = {}
+    for r in runs:
+        c = r["summary"]["cond"]
+        latest[c] = max(latest.get(c, 0), r["summary"].get("run") or 0)
+        count[c] = count.get(c, 0) + 1
     for r in runs:
         s, pts = r["summary"], r["points"]
         color = COLORS.get(s["cond"], TEXT2)
+        # Several runs of one setup in a panel: name each by run, and draw the
+        # earlier ones dashed and faded so the latest reads as the comparison.
+        several = count[s["cond"]] > 1
+        earlier = several and (s.get("run") or 0) < latest[s["cond"]]
+        style = ' stroke-dasharray="5 4" opacity="0.55"' if earlier else ""
         x0, y0 = 0.0, STUB.get(size, 0.0)
         d = [f"M{X(x0):.1f},{Y(y0):.1f}"]
         for m, score, _ in pts:
             d.append(f"H{X(m):.1f}V{Y(score):.1f}")
         out.append(f'<path d="{"".join(d)}" fill="none" stroke="{color}" stroke-width="2" '
-                   f'stroke-linejoin="round"/>')  # fmt: skip
+                   f'stroke-linejoin="round"{style}/>')  # fmt: skip
         for m, score, row in pts:
-            tip = (f"{LABELS.get(s['cond'], s['cond'])}, {m:.1f} min: {score}% "
+            tip = (f"{LABELS.get(s['cond'], s['cond'])}, run {s.get('run')}, {m:.1f} min: {score}% "
                    f"({row['passed']}/{row['total']}), commit on {row['branch']}")  # fmt: skip
             out.append(f'<circle cx="{X(m):.1f}" cy="{Y(score):.1f}" r="4" fill="{color}" '
-                       f'stroke="#ffffff" stroke-width="2"><title>{escape(tip)}</title>'
+                       f'stroke="#ffffff" stroke-width="2"{style}><title>{escape(tip)}</title>'
                        f'</circle>')  # fmt: skip
         if pts:
             m, score, _ = pts[-1]
             name = LABELS.get(s["cond"], s["cond"]).split(":")[0]
+            if several:
+                name += f"-{s.get('run')}"
             text = f"{name} {score:g}% · {s['wall_min']:g} min"
             labels.append([Y(score), Y(score), s, text, m, color])
     # End labels sit in the right margin, stacked so they never overlap, with a

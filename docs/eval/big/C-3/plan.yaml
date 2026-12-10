@@ -1,0 +1,174 @@
+goal: Implement jqlite, jq 1.8 in pure Python, covering everything in README.md's Scope, so
+  that python3 examples/run.py passes
+base: main
+test_command: python3 examples/run.py
+tasks:
+- name: core
+  branch: obs/core
+  goal: 'Build the jq language engine and public API. Lexer and parser for all jq 1.8 syntax:
+    pipes, comma, alternatives `//`, `?`, `..`, paths and slices, optional object keys, object
+    construction, string interpolation including `@fmt "..."`, if/elif/else, try/catch, reduce,
+    foreach (2 and 3 argument forms), label/break, def with filter and `$` parameters, recursion
+    and closures, `as` destructuring and `?//`, `$__loc__`, all assignment operators, and
+    the `and`/`or`/`not` operators with correct precedence. Compile-time errors (syntax, undefined
+    function or variable) raise JqError from compile(). Write a lazy generator-based evaluator
+    so that `limit(3; repeat(1))` ends. Path tracking for path(), paths, getpath, setpath,
+    delpaths, del, pick, to_entries/from_entries/with_entries and the update-assignment operators.
+    jq''s value model (values.py): type names, truthiness, the total sort order, arithmetic
+    on every type (`+ - * / %` including object merge and string repetition or division),
+    and exact error messages such as `Cannot index number with string ("a")`. A builtins registry
+    (builtins.py) with all non-string, non-regex, non-date builtins: length, utf8bytelength?
+    (no, text owns it), keys, keys_unsorted, has, in, contains, inside, map, map_values, select,
+    empty, error/0 and error/1, add/0 and add/1, any, all, flatten, range/1-3, floor? (no,
+    text owns math), sort, sort_by, group_by, unique, unique_by, min, max, min_by, max_by,
+    reverse, tostream, fromstream, truncate_stream, limit, skip, first, last, nth, until,
+    while, repeat, recurse, env-free builtins, walk, transpose, combinations, splits? (no,
+    regex), getpath, paths, leaf_paths, pick, debug, stderr, input_line_number, halt, halt_error,
+    toarray, have_decnum (false), have_literal_numbers, abs? (no, text), builtins, the SQL
+    builtins (INDEX, IN, ...), getpath, isvalid, type selectors (numbers, strings, arrays,
+    ...), format/1, `$__loc__`, ltrimstr? (no, text). It loads native builtins from the other
+    tasks'' modules as the warnings describe. jqlite/__init__.py exposes compile() and Program.run()
+    exactly as README describes.'
+  owns:
+  - jqlite/__init__.py
+  - jqlite/lexer.py
+  - jqlite/parser.py
+  - jqlite/interp.py
+  - jqlite/values.py
+  - jqlite/paths.py
+  - jqlite/builtins.py
+  - jqlite/jqdefs.py
+  - tests/test_core*.py
+  reads:
+  - README.md
+  - examples/run.py
+  - examples/cases.json
+  - jqlite/jsonfmt.py
+  - jqlite/strings.py
+  - jqlite/formats.py
+  - jqlite/mathfns.py
+  - jqlite/regex.py
+  - jqlite/dates.py
+  done_when: '`python3 -m unittest discover -s tests -p ''test_core*.py''` passes. The tests
+    cover parsing of every syntax form in README Scope, compile errors for `{`, `foo(1)` and
+    `. as [$a] | $b`, lazy `limit(3; repeat(1))`, paths and assignment, label/break, `?//`,
+    sort order and error messages. Also `python3 examples/run.py` passes every case except
+    those whose program uses a builtin or format owned by text or regex-dates (@base64, @csv,
+    @html, test, match, sub, splits, todate, strptime/mktime, implode, ltrimstr, indices,
+    tostring and tojson where the json.dumps stand-in differs). Those cases must fail only
+    with ''not defined'' or stand-in output, never with a crash in the engine.'
+  depends_on: []
+- name: text
+  branch: obs/text
+  goal: 'Implement jq''s JSON text, string, format and math builtins as pure Python functions
+    over json.loads values. jsonfmt.py: dumps(v) gives jq 1.8''s compact tojson (no spaces,
+    the same escapes as jq including \u007f, non-ASCII left as is, numbers as doubles with
+    have_decnum false: integral values with no decimal point, 17 significant digits, ±infinity
+    as ±1.7976931348623157e+308, NaN as null); tostring(v) (strings unchanged, everything
+    else dumps); fromjson parsing (jq accepts nan/NaN literals); errdesc(v), which gives jq''s
+    ''<type> (<truncated dump>)'' description used in error messages. strings.py: BUILTINS
+    for tostring, tojson, fromjson, tonumber, ascii_downcase, ascii_upcase, explode, implode,
+    ltrimstr, rtrimstr, trimstr, startswith, endswith, trim, ltrim, rtrim, split/1 (non-regex),
+    join, ascii, utf8bytelength, indices, index, rindex (for both strings and arrays), @text-style
+    helpers, each with jq''s exact error messages. formats.py: FORMATS for text, json, html,
+    uri, urid, csv, tsv, sh, base64, base64d, base32, base32d, with jq''s errors (for example
+    ''object ({...}) cannot be csv-formatted, only an array can be''). mathfns.py: BUILTINS
+    for every jq 1.8 math function (floor, ceil, round, sqrt, pow, log, exp, exp10, log2,
+    log10, fabs, abs, trunc, significand, logb, gamma, lgamma, tgamma, lgamma_r, frexp, modf,
+    ldexp, scalb, scalbln, nearbyint, rint, drem, fma, fmin, fmax, fmod, atan2, the trig and
+    hyperbolic functions, cbrt, expm1, log1p, infinite, nan, isinfinite, isnan, isnormal,
+    ...).'
+  owns:
+  - jqlite/jsonfmt.py
+  - jqlite/strings.py
+  - jqlite/formats.py
+  - jqlite/mathfns.py
+  - tests/test_text*.py
+  reads:
+  - README.md
+  - jqlite/__init__.py
+  - examples/cases.json
+  done_when: '`python3 -m unittest discover -s tests -p ''test_text*.py''` passes. The tests
+    call every BUILTINS and FORMATS entry directly, including the exact inputs and outputs
+    of the @base64, @csv, @html, tostring, tojson, implode, ltrimstr and indices cases in
+    examples/cases.json, number formatting edge cases (1.0, 1e17, 1e1000, -0, nan, 0.1+0.2),
+    and exact error-message strings.'
+  depends_on: []
+- name: regex-dates
+  branch: obs/regex-dates
+  goal: 'Implement jq''s regular-expression and date builtins as pure Python. regex.py: translate
+    Oniguruma syntax as jq uses it (named groups `(?<name>...)`, and the flags g, i, x, n,
+    s, l, p plus null) to Python `re`. Match objects are {offset, length, string, captures:[{offset,
+    length, string, name}]}, with offsets and lengths in codepoints, and unmatched optional
+    groups giving offset -1 and string null. The array-argument forms (`test([re, flags])`)
+    are supported, with jq''s error messages (for example ''... cannot be matched, as it is
+    not a string'', ''is not a valid modifier string''). Provides test/1-2, match/1-2, capture/1-2,
+    split/2 and ascii-safe helpers as BUILTINS; scan/1-2, splits/1-2 and match with the g
+    flag as GENERATORS; and sub/2-3 and gsub/2-3 as CLOSURE_BUILTINS, with jq 1.8 semantics:
+    a replacement that emits several outputs gives several results, and the capture object
+    is the replacement''s input. dates.py: BUILTINS for strftime/1, strflocaltime/1, strptime/1,
+    mktime/0, gmtime/0, localtime/0, timegm, todate, fromdate, todateiso8601, fromdateiso8601,
+    dateadd/2, datesub/2, date, now, with jq''s broken-down-time arrays (fractional seconds
+    in gmtime, day-of-week and day-of-year fields) and jq''s error messages (for example ''strftime/1
+    requires parsed datetime inputs'').'
+  owns:
+  - jqlite/regex.py
+  - jqlite/dates.py
+  - tests/test_regex*.py
+  - tests/test_dates*.py
+  reads:
+  - README.md
+  - jqlite/__init__.py
+  - examples/cases.json
+  done_when: '`python3 -m unittest discover -s tests -p ''test_regex*.py''` and `python3 -m
+    unittest discover -s tests -p ''test_dates*.py''` both pass. The tests call the module
+    functions directly and cover the exact inputs and outputs of the test, match, sub, splits,
+    todate and strptime|mktime cases in examples/cases.json. sub/gsub are tested with a plain
+    Python callable standing in for the replacement filter, including one that yields several
+    outputs. The tests also cover non-ASCII codepoint offsets, the global flag, empty matches,
+    gmtime/strftime round trips and error messages.'
+  depends_on: []
+warnings:
+- 'JqError: jqlite/__init__.py (owned by core) must define JqError before it imports any submodule,
+  so that native modules can `from jqlite import JqError` at import time without a circular-import
+  failure. Native modules always raise `JqError(value)` with exactly one positional argument,
+  the jq error value (usually a message str). Core may extend JqError (for example a `.value`
+  attribute) but must keep `JqError(value)` working and keep args[0] equal to the value.'
+- 'Native builtin interface (text and regex-dates provide it, core uses it): each of jqlite/strings.py,
+  jqlite/mathfns.py, jqlite/regex.py and jqlite/dates.py exports `BUILTINS: dict[str, Callable]`
+  keyed ''name/arity'' (for example ''ltrimstr/1'', ''floor/0''). Each is called as `fn(input,
+  *args)`, where each arg is one already-evaluated JSON value; core takes the cartesian product
+  over argument outputs. It returns exactly one JSON value or raises JqError. regex.py also
+  exports `GENERATORS` (same signature, returns an iterable of outputs; used for scan, splits
+  and match) and `CLOSURE_BUILTINS` with keys ''sub/2'', ''sub/3'', ''gsub/2'', ''gsub/3'',
+  called as `fn(input, regex, repl, flags=None)`, where regex and flags are values and repl
+  is a Python callable that takes the capture object and returns an iterator of JSON values.
+  They return an iterable of result strings.'
+- 'Formats: jqlite/formats.py (text) exports `FORMATS: dict[str, Callable[[value], str]]`
+  keyed without ''@'' (''base64'', ''csv'', ''text'', ''json'', ''html'', ''uri'', ''urid'',
+  ''sh'', ''tsv'', ''base64d'', ''base32'', ''base32d''). Core applies FORMATS[name] to `@name`
+  and to each interpolated value inside `@name "..."`, and raises a compile error for an unknown
+  format name. format/1 is core''s, implemented with FORMATS.'
+- 'jqlite/jsonfmt.py (text) exports `dumps(v) -> str`, `tostring(v) -> str`, `errdesc(v) ->
+  str` and `loads_jq(s) -> value`. Core uses dumps and errdesc for error messages and tostring
+  for string interpolation. Core may define private builtins (for example `_strindices`),
+  but the names listed for text and regex-dates belong to those modules: core must not define
+  them, and they must not define core''s.'
+- 'Stand-ins: no task''s worktree contains the other tasks'' files. Core must import the native
+  modules defensively: try each of strings, mathfns, formats, regex and dates, skip any that
+  are missing (ImportError), and merge their BUILTINS, GENERATORS and CLOSURE_BUILTINS into
+  the registry. For jsonfmt it falls back to a json.dumps-based stand-in. After the merge
+  the real modules are used with no code change. text and regex-dates must not import core
+  modules (interp, values, builtins, parser). regex-dates must not import jsonfmt either:
+  it uses a small private dump helper for its error messages.'
+- 'Values: inputs are json.loads values (dict, list, str, int, float, bool, None). Every native
+  function must accept int and float as numbers, never treat bool as a number, and never mutate
+  its inputs. Results that are integral doubles may be returned as int or float; core and
+  the tests compare numerically.'
+- 'Tests: each task writes only its own tests/test_<prefix>*.py files. No task creates tests/__init__.py.
+  Every test file inserts the repo root into sys.path itself, so `python3 -m unittest discover
+  -s tests` runs all of them together after the merge.'
+- 'Integration risk: examples/run.py passes in full only after all three branches merge. Core
+  cannot check the string, regex and date cases alone, so the merge check must run `python3
+  examples/run.py` and the full unittest discovery. Mismatches most likely show up in argument
+  ordering for multi-argument natives and in the sub/gsub closure protocol.'

@@ -247,11 +247,14 @@ fixed in [eval/PROTOCOL.md](eval/PROTOCOL.md) before either run. One run each:
 |---|---|---|
 | JSON Schema validator (350) | 1.5 min, 99.4%, $0.20 | **0.7 min**, 99.4%, $0.37 |
 | jq clone in Python (945) | 20.3 min, 88.3%, $2.94 | **14.3 min**, 87.8%, $3.05 |
+| jq clone, 200k context window | 18.6 min, 87.5%, $2.50 | 17.1 min, 86.2%, $3.26 |
 
 By the pre-registered rule, Observatory helped on the small task. On the big one it
 finished six minutes sooner but ended 4 tests short of A's score, so the rule says
-"not shown". The agents' context never ran short (A peaked at 244k of a 1M window),
-so these runs test parallel work more than the relay. Details, a score-over-time
+"not shown". With a 1M window no context ran short, so the big task was run again
+at 200k: the relay fired just before Claude Code would have compacted, but the
+single agent compacted once and lost almost nothing, so again "not shown". The
+first try at that run failed on an Observatory bug, since fixed. Details, a score-over-time
 chart and the limits of the evidence are on the
 [project page](https://igosain08.github.io/observatory/#does-it-help); the raw data
 is in [docs/eval/](docs/eval/).

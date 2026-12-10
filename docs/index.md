@@ -213,7 +213,9 @@ before either run.
 
 The plan was made once by Opus and frozen. A got its tasks merged into one, in
 order. Both setups ran on Claude Code 2.1.304 (`claude-sonnet-5-5` agents), one
-run each.
+run each. The big task was then run a second time with every agent's auto-compact
+window cut from 1M to 200k tokens, so that a single agent has to compact (see
+[the 200k-window run](#the-200k-window-run)).
 
 - **Small task:** a JSON Schema validator in Python, graded by 350 tests from the
   official [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite).
@@ -224,9 +226,10 @@ run each.
 {% include eval-chart.svg %}
 <figcaption>Hidden-test score of each run's code against time since launch. For
 C, each point is all three branches merged as they stood at that moment; the
-last orange point on the big task is the integration fix. Dashed lines are
-reference points: answering "valid" to every small test, and the real jq 1.7.1
-run through the same grader. Hover a point for its commit.</figcaption>
+last orange point on the 1M big task is the integration fix. In the 200k panel,
+C-2 is the run that failed on an Observatory bug and C-3 its rerun. Dashed lines
+are reference points: answering "valid" to every small test, and the real jq
+1.7.1 run through the same grader. Hover a point for its commit.</figcaption>
 </figure>
 
 ### What happened
@@ -283,14 +286,57 @@ fired in C, as predicted. Both scores landed above the predicted 50% to 85%, and
 both beat the real jq 1.7.1 (81.7%), mostly on features the suite tests that 1.8
 added.
 
+### The 200k-window run
+
+In the first big run no agent came close to filling its 1M-token window, so the
+relay was barely tested. Before the second run we added `obs launch
+--autocompact`, checked by hand that with `200k` Claude Code compacts on its own
+at about 168k tokens, and wrote a new prediction into `PROTOCOL.md`. Then the same
+frozen plan ran again with every agent at a 200k window. Everything else stayed
+the same, including C's relay limits.
+
+| Measure | A-2 (one agent) | C-3 (Observatory) |
+|---|---|---|
+| Time to last commit | 18.6 min | 17.1 min |
+| Final hidden-test score | **87.5%** (827) | 86.2% (815) |
+| Tokens / cost | 4.09M / $2.50 | 6.27M / $3.26 |
+| Compactions | 1, at 167,740 tokens (down to 19,971) | 0 |
+| Relays | off | 1, `core` at 165,423 tokens (down to 42,160 in 12 s) |
+| Merge check | – | passed, no integration needed |
+
+**The relay worked as designed and the single agent did not suffer for lacking
+it.** `core` reached 165k right after a commit and the relay handed off a few
+thousand tokens before Claude Code would have compacted. A compacted
+once at 13.5 minutes and carried on: it finished sooner and cheaper than in the
+1M run (compacting shrank the context every later call re-reads) and scored 0.8
+points lower. Against A-2, C-3 fails H1 (12 tests short, at 92% of A's time),
+holds H2 (−1.3 points) and used 1.53× the tokens. By the rule, **not shown to
+help with a 200k window either.**
+
+**The first try at this run, C-2, failed on an Observatory bug.** A test command
+in `core` passed Claude Code's 120-second limit and was moved to the background.
+When it ended, Claude Code delivered the notice as a queued prompt, which fires
+the same hook as a typed prompt. Observatory took it for the user typing and
+paused `core`'s continue prompts, so `core` sat idle after step 1 of 4. The
+operator rules allowed no typing, so the run was stopped and kept as it was
+(1.5%). The probe now ignores these notices, with a test, and C was run again as
+C-3. C-2 counts against Observatory: it is the kind of failure a single agent
+does not have.
+
+The prediction for this run: A compacts (yes), C relays and compacts less than A
+(yes), A takes longer than in the 1M run (no, it was faster), and H1 and H2 hold
+(no).
+
 ### Limits of the evidence
 
-- **One run per setup and size.** Agent runs vary. A gap of 4 tests or a few
+- **One run per setup and size.** Agent runs vary: C took 14.3 minutes in one
+  run and 17.1 in the next on the same plan. A gap of 4 or 12 tests or a few
   minutes could flip on a rerun. Nothing here is averaged or tested for
   significance.
-- **Context never ran short.** The agents had a 1M-token window. A peaked at 24%
-  of it and never compacted, so a single agent was not hurt by the problem the
-  relay solves. These runs mostly test parallel work, not the relay.
+- **Context ran short only in the 200k run.** With the default 1M window A never
+  compacted. With 200k it compacted once and lost about one point, which is a
+  single observation on one task: a longer task with several compactions could
+  cost a single agent much more.
 - **Short tasks.** The longest run took 20 minutes. The 4-hour cap was never
   close, and long, messy work on an existing codebase may behave differently.
 - **One split.** Opus split each task once. A different split could change C's
@@ -310,6 +356,10 @@ Everything behind these numbers is on GitHub:
 per-run folders for
 [big A](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/A-1),
 [big C](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/C-1),
+the 200k runs
+[A-2](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/A-2),
+[C-2](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/C-2) and
+[C-3](https://github.com/Igosain08/observatory/tree/main/docs/eval/big/C-3),
 [small A](https://github.com/Igosain08/observatory/tree/main/docs/eval/small/A-1) and
 [small C](https://github.com/Igosain08/observatory/tree/main/docs/eval/small/C-1)
 (score over time, token use, every event, each agent's final `STATUS.md`), the

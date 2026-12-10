@@ -1,7 +1,7 @@
 # Notes
 
 ## Working on
-M8 done: the last milestone in SPEC.md section 12. Nothing scheduled next.
+M9 done (the 200k-window run), the last milestone in SPEC.md section 12.
 
 ## Done
 - M0–M6 all commands, demo, Pages site, CI.
@@ -13,7 +13,11 @@ M8 done: the last milestone in SPEC.md section 12. Nothing scheduled next.
   examples, integration agent fixed it in 59 s. Verdict by the rule: helps on
   small (H1+H2), not shown on big (H1 fails: 4 tests short, 70.6% of A's time);
   H4 fails. "Does it help?" section on the Pages site, chart from eval/chart.py.
-- 284 tests pass locally.
+- M9: `obs launch --autocompact`; probe ignores `<task-notification>` prompts.
+  200k window: A-2 18.6 min 87.5% $2.50, one compaction at 168k. C-2 failed on
+  the probe bug (1.5%, kept). C-3 17.1 min 86.2% $3.26, relay at 165k, no
+  compaction, merge check clean. Not shown to help (H1 fails: 12 tests short).
+- 288 tests pass locally.
 
 ## Decisions
 - Big run = jq clone (user chose it: JSON Schema couldn't reach 300k). Graded by
@@ -22,6 +26,8 @@ M8 done: the last milestone in SPEC.md section 12. Nothing scheduled next.
   or panes get ~/.local/bin's auto-updating claude. Transcripts record versions.
 - Panes run in auto mode, same for A and C (a Deviation in PROTOCOL.md).
 - Timeline leaves out setup.py's integration merge commits (partial states).
+- C-2's failure was handled by stopping it, fixing the bug and rerunning as C-3
+  (user's choice); C-2 counts against Observatory.
 
 ## Re-running the eval
 - `eval/setup.py plan|freeze|run|integrate`, launch with the PATH above, then
@@ -30,8 +36,10 @@ M8 done: the last milestone in SPEC.md section 12. Nothing scheduled next.
   `~/projects/JSON-Schema-Test-Suite`, `~/projects/jq-suite`.
 
 ## Open questions
-- Optional second big run: the agents had a 1M window, so context never ran
-  short. A longer task, or one where A hits compaction, would test the relay.
+- SPEC.md section 2 says `used_percentage` is of the auto-compact window; in
+  2.1.304 it is of `context_window_size` (platform-notes M9 check 2). Only the
+  display uses it. Correct section 2? (Waiting on the user.)
+- A longer task with several compactions for A would test the relay harder.
 
 ## Future work
 - `obs clean` loses STATUS.md; plan table squeezes "Done when"; capture-pane idle.

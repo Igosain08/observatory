@@ -1,0 +1,95 @@
+{
+ "by_model": {
+  "claude-sonnet-5-5": {
+   "calls": 65,
+   "input": 136,
+   "cache_write": 285532,
+   "cache_read": 5784750,
+   "output": 196855
+  }
+ },
+ "calls": 65,
+ "input": 136,
+ "cache_write": 285532,
+ "cache_read": 5784750,
+ "output": 196855,
+ "tokens": 6267273,
+ "cost_usd": 3.26,
+ "prices_checked": "2026-11-03",
+ "dirs": [
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C3",
+   "by_model": {},
+   "calls": 0,
+   "sessions": 0,
+   "compactions": 0,
+   "peak_context": 0,
+   "versions": [],
+   "first": null,
+   "last": null
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C3-obs-core",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 44,
+     "input": 94,
+     "cache_write": 177089,
+     "cache_read": 4595892,
+     "output": 129528
+    }
+   },
+   "calls": 44,
+   "sessions": 2,
+   "compactions": 0,
+   "peak_context": 166356,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T09:25:58.544Z",
+   "last": "2026-12-10T09:43:01.066Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C3-obs-regex-dates",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 11,
+     "input": 22,
+     "cache_write": 55651,
+     "cache_read": 638996,
+     "output": 34825
+    }
+   },
+   "calls": 11,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 79980,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T09:25:58.263Z",
+   "last": "2026-12-10T09:29:33.846Z"
+  },
+  {
+   "dir": "-Users-ishaangosain-projects-obs-eval-big-C3-obs-text",
+   "by_model": {
+    "claude-sonnet-5-5": {
+     "calls": 10,
+     "input": 20,
+     "cache_write": 52792,
+     "cache_read": 549862,
+     "output": 32502
+    }
+   },
+   "calls": 10,
+   "sessions": 1,
+   "compactions": 0,
+   "peak_context": 77121,
+   "versions": [
+    "2.1.304"
+   ],
+   "first": "2026-12-10T09:25:58.017Z",
+   "last": "2026-12-10T09:29:20.511Z"
+  }
+ ]
+}

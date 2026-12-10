@@ -1,0 +1,12 @@
+{
+ "size": "big",
+ "cond": "C",
+ "run": 3,
+ "starter_commit": "8727a0b1f74be26e35b9e352721b0e53e5b56e36",
+ "created": "2026-12-10T09:25:51+00:00",
+ "suite_commit": "23f17c33b99de21bf0391a44586dd79299f7f815",
+ "claude_version": "2.1.304 (Claude Code)",
+ "model": "sonnet",
+ "condition": "one agent per task of the plan, default relay limits",
+ "autocompact": "200k"
+}
